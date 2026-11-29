@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>3D NeRF-Guided Gaussian Splatting — Kerwin Studio · Burn (Rust)</title>
     <meta name="description" content="Interactive 3D Volumetric Ray-Marched NeRF guiding 3D Gaussian Splatting in pure Rust, Burn, and WebAssembly." />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314151a'/%3E%3Cpath d='M22 5.5h4.5V10M5.5 22v4.5H10' fill='none' stroke='%23fdfbf6' stroke-opacity='.36' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='16' cy='16.5' rx='11' ry='4.6' transform='rotate(-26 16 16.5)' fill='none' stroke='%23fdfbf6' stroke-width='1.9'/%3E%3Cline x1='5.5' y1='5.8' x2='12.5' y2='13' stroke='%23fdfbf6' stroke-opacity='.78' stroke-width='1.5' stroke-linecap='round' stroke-dasharray='1.8 2.2'/%3E%3Ccircle cx='16' cy='16.5' r='4.3' fill='%23e8431f'/%3E%3Ccircle cx='14.7' cy='15.2' r='1.15' fill='%23fdfbf6'/%3E%3Ccircle cx='25.8' cy='11.7' r='2' fill='%23fdfbf6'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161B2E'/%3E%3Cline x1='5' y1='22.5' x2='27' y2='9.5' stroke='%23F8F5EE' stroke-opacity='.34' stroke-width='1.3' stroke-dasharray='2 2'/%3E%3Cellipse cx='16' cy='16' rx='11.5' ry='4.6' transform='rotate(-26 16 16)' fill='%2338BDF8' fill-opacity='.16' stroke='%2338BDF8' stroke-width='1.9'/%3E%3Cellipse cx='16' cy='16' rx='10.2' ry='4.3' transform='rotate(28 16 16)' fill='%23FF5A2C' fill-opacity='.18' stroke='%23F8F5EE' stroke-opacity='.88' stroke-width='1.7'/%3E%3Ccircle cx='16' cy='16' r='4.1' fill='%23FF5A2C'/%3E%3Ccircle cx='16' cy='16' r='1.55' fill='%23F8F5EE'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="style.css?v=7" />
 </head>
 
 <body>
@@ -16,12 +16,11 @@
             <div class="brand-group">
                 <a class="brand-mark" href="https://magikerwin.github.io/" aria-label="Kerwin Studio Home" title="Kerwin Studio — 3D NeRF-Guided Splats">
                     <svg viewBox="0 0 32 32" aria-hidden="true">
-                        <path d="M22 4.8h5.2V10M4.8 22v5.2H10" fill="none" stroke="#fdfbf6" stroke-opacity="0.38" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                        <ellipse cx="16" cy="16.5" rx="11.4" ry="4.8" transform="rotate(-26 16 16.5)" fill="none" stroke="#fdfbf6" stroke-width="2" />
-                        <line x1="5.2" y1="5.5" x2="12.3" y2="12.9" stroke="#fdfbf6" stroke-opacity="0.8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.8 2.3" />
-                        <circle cx="16" cy="16.5" r="4.5" fill="#e8431f" />
-                        <circle cx="14.6" cy="15.1" r="1.2" fill="#fdfbf6" />
-                        <circle cx="26.2" cy="11.5" r="2.1" fill="#fdfbf6" />
+                        <line x1="5" y1="22.5" x2="27" y2="9.5" stroke="#F8F5EE" stroke-opacity="0.34" stroke-width="1.3" stroke-dasharray="2 2" />
+                        <ellipse cx="16" cy="16" rx="11.5" ry="4.6" transform="rotate(-26 16 16)" fill="#38BDF8" fill-opacity="0.16" stroke="#38BDF8" stroke-width="1.9" />
+                        <ellipse cx="16" cy="16" rx="10.2" ry="4.3" transform="rotate(28 16 16)" fill="#FF5A2C" fill-opacity="0.18" stroke="#F8F5EE" stroke-opacity="0.88" stroke-width="1.7" />
+                        <circle cx="16" cy="16" r="4.1" fill="#FF5A2C" />
+                        <circle cx="16" cy="16" r="1.55" fill="#F8F5EE" />
                     </svg>
                 </a>
                 <a class="brand-crumb" href="https://magikerwin.github.io/">KERWIN <span>/ BURN-3DGS</span></a>
@@ -227,7 +226,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=6"></script>
+    <script type="module" src="index.js?v=7"></script>
 </body>
 
 </html>
