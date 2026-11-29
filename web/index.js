@@ -211,7 +211,7 @@ async function renderAllStages() {
     drawOverlay('ov-gt', null);
     drawOverlay('ov-nerf', null);
 
-    if (!session) {
+    if (!session || step === 0) {
         drawOverlay('ov-blind', null);
         drawOverlay('ov-guided', null);
         return;
@@ -258,9 +258,11 @@ async function resetSession(autoStartAfter = false) {
     document.getElementById('bar-blind').style.width = '0%';
     document.getElementById('bar-guided').style.width = '0%';
 
-    const gCtx = document.getElementById('cv-guided').getContext('2d');
-    gCtx.fillStyle = '#0a0b0e';
-    gCtx.fillRect(0, 0, W, H);
+    for (const [id, cw, ch] of [['cv-blind', W, H], ['cv-nerf', NW, NH], ['cv-guided', W, H]]) {
+        const ctx = document.getElementById(id).getContext('2d');
+        ctx.fillStyle = '#0a0b0e';
+        ctx.fillRect(0, 0, cw, ch);
+    }
 
     if (!wasmReady) {
         await renderAllStages();
