@@ -7,7 +7,7 @@
     <title>3D NeRF-Guided Gaussian Splatting — Kerwin Studio · Burn (Rust)</title>
     <meta name="description" content="Interactive 3D Volumetric Ray-Marched NeRF guiding 3D Gaussian Splatting in pure Rust, Burn, and WebAssembly." />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161B2E'/%3E%3Cline x1='5' y1='22.5' x2='27' y2='9.5' stroke='%23F8F5EE' stroke-opacity='.34' stroke-width='1.3' stroke-dasharray='2 2'/%3E%3Cellipse cx='16' cy='16' rx='11.5' ry='4.6' transform='rotate(-26 16 16)' fill='%2338BDF8' fill-opacity='.16' stroke='%2338BDF8' stroke-width='1.9'/%3E%3Cellipse cx='16' cy='16' rx='10.2' ry='4.3' transform='rotate(28 16 16)' fill='%23FF5A2C' fill-opacity='.18' stroke='%23F8F5EE' stroke-opacity='.88' stroke-width='1.7'/%3E%3Ccircle cx='16' cy='16' r='4.1' fill='%23FF5A2C'/%3E%3Ccircle cx='16' cy='16' r='1.55' fill='%23F8F5EE'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="style.css?v=8" />
 </head>
 
 <body>
@@ -104,7 +104,7 @@
                 <div class="stage-tile">
                     <div class="stage-header">
                         <span class="stage-title">1. Target (GT)
-                            <button type="button" class="info-trigger" data-tooltip="11-body 3D Saturn System inside [0, 1]³: golden core + 8 tilted 3D ring nodes + 2 moons (~98.6% empty air).">?</button>
+                            <button type="button" class="info-trigger" data-tooltip="True 3D target geometry inside [0, 1]³ (~98.5% empty air) observed from K turntable cameras.">?</button>
                         </span>
                         <span id="pill-gt" class="metric-pill neutral">K=4 · 3D</span>
                     </div>
@@ -116,26 +116,10 @@
                     <p id="caption-gt" class="stage-caption">11-part 3D Saturn + tilted ring + 2 moons with occlusion.</p>
                 </div>
 
-                <!-- 2. 3D Volumetric NeRF -->
+                <!-- 2. Blind 3DGS -->
                 <div class="stage-tile">
                     <div class="stage-header">
-                        <span class="stage-title">2. 3D NeRF
-                            <button type="button" class="info-trigger" data-tooltip="VolumetricNerfModel marches 14 depth samples per ray across coarse 16×16 views to discover 3D density σ(x,y,z) in 35 warmup steps.">?</button>
-                        </span>
-                        <span id="status-nerf" class="metric-pill nerf">0/35</span>
-                    </div>
-                    <div class="progress-bar-bg"><div id="bar-nerf" class="progress-bar-fill nerf"></div></div>
-                    <div class="canvas-wrapper">
-                        <canvas id="cv-nerf" class="pix" width="28" height="28"></canvas>
-                        <canvas id="ov-nerf" class="ov" width="176" height="176"></canvas>
-                    </div>
-                    <p class="stage-caption">Ray-marches <code>[0,1]³</code> to locate dense <code>σ(x,y,z)</code> voxels.</p>
-                </div>
-
-                <!-- 3. Blind 3DGS -->
-                <div class="stage-tile">
-                    <div class="stage-header">
-                        <span class="stage-title">3. Blind 3DGS
+                        <span class="stage-title">2. Blind 3DGS
                             <button type="button" class="info-trigger" data-tooltip="Trains from Step 1 with random 3D coordinates. Splats stranded in empty space vanish or overfit 2D silhouettes at wrong 3D depths.">?</button>
                         </span>
                         <span id="score-blind" class="metric-pill blind">-- dB</span>
@@ -145,14 +129,30 @@
                         <canvas id="cv-blind" class="pix" width="44" height="44"></canvas>
                         <canvas id="ov-blind" class="ov" width="176" height="176"></canvas>
                     </div>
-                    <p class="stage-caption">Random 3D init misses thin rings and drifts on rotation.</p>
+                    <p class="stage-caption">Random 3D init misses thin structures and drifts on rotation.</p>
+                </div>
+
+                <!-- 3. 3D Volumetric NeRF -->
+                <div class="stage-tile">
+                    <div class="stage-header">
+                        <span class="stage-title">3. 3D NeRF
+                            <button type="button" class="info-trigger" data-tooltip="VolumetricNerfModel marches 14 depth samples per ray across coarse 16×16 views to discover 3D density σ(x,y,z) in 35 warmup steps.">?</button>
+                        </span>
+                        <span id="status-nerf" class="metric-pill nerf">0/35</span>
+                    </div>
+                    <div class="progress-bar-bg"><div id="bar-nerf" class="progress-bar-fill nerf"></div></div>
+                    <div class="canvas-wrapper">
+                        <canvas id="cv-nerf" class="pix" width="28" height="28"></canvas>
+                        <canvas id="ov-nerf" class="ov" width="176" height="176"></canvas>
+                    </div>
+                    <p class="stage-caption">Ray-marches <code>[0,1]³</code> to seed <code>σ(x,y,z)</code> into Guided 3DGS →</p>
                 </div>
 
                 <!-- 4. Guided 3DGS -->
                 <div class="stage-tile guided-tile">
                     <div class="stage-header">
                         <span class="stage-title">4. Guided 3DGS
-                            <button type="button" class="info-trigger" data-tooltip="Farthest-point active-voxel seeding spawns all N Gaussians onto the 3D ring, refined with Kerbl-style decoupled position LR (0.1×).">?</button>
+                            <button type="button" class="info-trigger" data-tooltip="Farthest-point active-voxel seeding spawns all N Gaussians onto dense 3D voxels, refined with Kerbl-style decoupled position LR (0.1×).">?</button>
                         </span>
                         <span id="score-guided" class="metric-pill guided">Wait</span>
                     </div>
@@ -161,7 +161,7 @@
                         <canvas id="cv-guided" class="pix" width="44" height="44"></canvas>
                         <canvas id="ov-guided" class="ov" width="176" height="176"></canvas>
                     </div>
-                    <p class="stage-caption">Farthest-point <code>σ</code> seeding + Kerbl LR locks onto 3D ring.</p>
+                    <p class="stage-caption">Farthest-point <code>σ</code> seeding + Kerbl LR locks onto 3D geometry.</p>
                 </div>
             </div>
 
@@ -226,7 +226,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=7"></script>
+    <script type="module" src="index.js?v=8"></script>
 </body>
 
 </html>
