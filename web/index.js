@@ -1,7 +1,7 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=2';
+} from './pkg/burn_nerf_guided_splats.js?v=6';
 
 const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 35;
 
@@ -407,12 +407,12 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=2' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=6' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;
-        backendPill.textContent = '⚡ BURN WASM READY';
-        logLine('Burn Flex WebAssembly engine initialized.');
+        backendPill.textContent = '⚡ BURN SIMD128 READY';
+        logLine('Burn Flex SIMD128 WebAssembly engine initialized.');
         await resetSession(pendingStartClick);
     } catch (err) {
         console.error('[WASM Init Error]', err);
