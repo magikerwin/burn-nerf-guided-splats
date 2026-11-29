@@ -1,11 +1,6 @@
-# 🪐 3D NeRF-Guided Gaussian Splatting — Burn (Rust)
+# <img src="assets/logo.svg" width="28" height="28" align="absmiddle" alt="Burn 3DGS" /> 3D NeRF-Guided Gaussian Splatting — Burn (Rust)
 
-[![Deploy to GitHub Pages](https://github.com/magikerwin/burn-nerf-guided-splats/actions/workflows/deploy.yml/badge.svg)](https://github.com/magikerwin/burn-nerf-guided-splats/actions/workflows/deploy.yml)
-[![Burn 0.21](https://img.shields.io/badge/Burn-0.21-e8431f?logo=rust)](https://burn.dev/)
-[![WebAssembly](https://img.shields.io/badge/WebAssembly-Client--Side-1e4dd8?logo=webassembly)](https://magikerwin.github.io/burn-nerf-guided-splats/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-0b7a75.svg)](./LICENSE)
-
-> An interactive, browser-based 3D differentiable rendering engine combining **Volumetric Ray-Marched Neural Radiance Fields (NeRF)** and **3D Gaussian Splatting (3DGS)** built with the [Burn](https://burn.dev/) deep learning framework in Rust. Watch a coarse 3D NeRF discover volumetric density `σ(x, y, z)` to guide explicit 3D Gaussian Splatting right in your browser!
+> An interactive 3D differentiable rendering engine combining Volumetric Ray-Marched NeRF and 3D Gaussian Splatting built with the [Burn](https://burn.dev/) deep learning framework in Rust. Run multi-scene 3D benchmarks from the CLI, or train and orbit 360° splats right in your browser!
 >
 > 🚀 **[Try the Live WebAssembly Demo!](https://magikerwin.github.io/burn-nerf-guided-splats/)**
 
@@ -107,6 +102,7 @@ burn-nerf-guided-splats/
 │   ├── index.js            # 3-topology 3D scene generator, live ellipse overlay, & turntable race loop
 │   └── pkg/                # Compiled WASM output (gitignored, built automatically in CI)
 └── assets/
+    ├── logo.svg            # Unified Space + Splats project emblem
     └── web_demo.webp       # Live WebAssembly showcase animation
 ```
 
