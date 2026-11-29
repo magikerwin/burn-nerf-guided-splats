@@ -136,9 +136,9 @@
                 <div class="stage-tile">
                     <div class="stage-header">
                         <span class="stage-title">3. 3D NeRF
-                            <button type="button" class="info-trigger" data-tooltip="VolumetricNerfModel marches 14 depth samples per ray across coarse 16×16 views to discover 3D density σ(x,y,z) in 35 warmup steps.">?</button>
+                            <button type="button" class="info-trigger" data-tooltip="VolumetricNerfModel marches 14 depth samples per ray across coarse 16×16 views to discover 3D density σ(x,y,z) in 42 warmup steps.">?</button>
                         </span>
-                        <span id="status-nerf" class="metric-pill nerf">0/35</span>
+                        <span id="status-nerf" class="metric-pill nerf">0/42</span>
                     </div>
                     <div class="progress-bar-bg"><div id="bar-nerf" class="progress-bar-fill nerf"></div></div>
                     <div class="canvas-wrapper">
@@ -201,17 +201,17 @@
                 <article class="insight-box cobalt">
                     <span class="insight-kicker">Volumetric Ray Marching</span>
                     <h4>Foreground-Balanced 3D Discovery</h4>
-                    <p>98.6% of <code>[0,1]³</code> is empty air. Balancing foreground vs. sky rays with <code>8×</code> unit-cube extinction carves crisp 3D density <code>σ(x,y,z)</code> in 35 steps.</p>
+                    <p>98.5% of <code>[0,1]³</code> is empty air. Balancing foreground vs. sky rays with <code>8×</code> unit-cube extinction carves crisp 3D density <code>σ(x,y,z)</code> in 42 steps.</p>
                 </article>
                 <article class="insight-box">
                     <span class="insight-kicker">Voxel-to-Splat Bridge</span>
-                    <h4>3D Farthest-Point Seeding</h4>
-                    <p>Active NeRF voxels seed all <code>N</code> Gaussians via <code>min_dist² · (0.4 + α)</code> so the planet core, 8 tilted ring nodes, and 2 moons all receive splats.</p>
+                    <h4>Radiance-Weighted 3D Seeding</h4>
+                    <p>Active NeRF voxels seed all <code>N</code> Gaussians via <code>min_dist² · (0.35 + α·lum)</code> so rings, cores, and DNA strands receive balanced splats without dark fringe ghosts.</p>
                 </article>
                 <article class="insight-box teal">
                     <span class="insight-kicker">Differentiable 3DGS</span>
-                    <h4>Kerbl Decoupled Position LR</h4>
-                    <p>Burn's <code>GradientsParams::from_params</code> steps <code>means</code> at <code>0.1×</code> appearance LR so Adam refines 3D geometry without kicking splats off-ring.</p>
+                    <h4>Decoupled LR &amp; Anti-Floater Decay</h4>
+                    <p>Burn's <code>GradientsParams::from_params</code> steps <code>means</code> at <code>0.1×</code> with exponential LR decay and dark-occluder regularization across 360° views.</p>
                 </article>
             </div>
         </section>
@@ -226,7 +226,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=9"></script>
+    <script type="module" src="index.js?v=10"></script>
 </body>
 
 </html>

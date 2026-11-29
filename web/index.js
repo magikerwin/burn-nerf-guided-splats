@@ -1,9 +1,9 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=6';
+} from './pkg/burn_nerf_guided_splats.js?v=10';
 
-const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 35;
+const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 42;
 
 // 3 Contrasting 3D Topologies inside [0, 1]^3
 const SCENES = {
@@ -309,8 +309,9 @@ async function raceLoop() {
             yawSlider.value = yaw.toFixed(2);
         }
 
+        const lrBlind = Math.max(0.010, 0.072 * Math.pow(0.988, step - 1));
         if (step <= WARMUP) {
-            session.step_3d_warmup_fair(0.075, 0.026);
+            session.step_3d_warmup_fair(lrBlind, 0.030);
             document.getElementById('status-nerf').textContent = `${step}/${WARMUP}`;
             document.getElementById('bar-nerf').style.width = `${Math.round((step / WARMUP) * 100)}%`;
 
@@ -321,7 +322,8 @@ async function raceLoop() {
                 logLine(`Step ${step}: Extracted ${(voxels.length / 7) | 0} 3D voxels & seeded N=${numSplats} Gaussians.`);
             }
         } else {
-            session.step_3d_race_fast(0.075);
+            const lrGuided = Math.max(0.010, 0.072 * Math.pow(0.986, step - WARMUP - 1));
+            session.step_3d_race_scheduled(lrBlind, lrGuided);
         }
 
         if (step % 2 === 0 || step === WARMUP) {
@@ -409,7 +411,7 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=6' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=10' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;
