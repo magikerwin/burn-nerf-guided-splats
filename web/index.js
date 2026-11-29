@@ -3,7 +3,7 @@ import init, {
     init_panic_hook
 } from './pkg/burn_nerf_guided_splats.js?v=10';
 
-const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 42;
+const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 42, TARGET_STEPS = 160;
 
 // 3 Contrasting 3D Topologies inside [0, 1]^3
 const SCENES = {
@@ -73,6 +73,8 @@ let isRacing = false;
 let loopBusy = false;
 let seeded = false;
 let step = 0;
+let maxSteps = TARGET_STEPS;
+let runEpoch = 0;
 let sceneKey = 'saturn';
 let numViews = 4;
 let numSplats = 24;
@@ -205,21 +207,46 @@ function drawOverlay(ovId, splatDesc) {
     }
 }
 
-async function renderAllStages() {
+function setBarInstant(id, pct) {
+    const el = document.getElementById(id);
+    el.style.transition = 'none';
+    el.style.width = `${pct}%`;
+    void el.offsetWidth;
+    el.style.transition = '';
+}
+
+function updateStepProgressBars() {
+    if (step === 0) return;
+    const blindPct = Math.min(100, Math.round((step / maxSteps) * 100));
+    const nerfPct = Math.min(100, Math.round((step / WARMUP) * 100));
+    const guidedPct = step <= WARMUP
+        ? 0
+        : Math.min(100, Math.round(((step - WARMUP) / Math.max(1, maxSteps - WARMUP)) * 100));
+
+    document.getElementById('bar-blind').style.width = `${blindPct}%`;
+    document.getElementById('bar-nerf').style.width = `${nerfPct}%`;
+    document.getElementById('bar-guided').style.width = `${guidedPct}%`;
+}
+
+async function renderAllStages(expectedEpoch = runEpoch) {
     const gtRgb = renderTrue3dFrame(W, H, yaw, pitch);
     paintRgb('cv-gt', W, H, gtRgb);
     drawOverlay('ov-gt', null);
     drawOverlay('ov-nerf', null);
 
-    if (!session || step === 0) {
+    const activeSession = session;
+    if (!activeSession || step === 0) {
         drawOverlay('ov-blind', null);
         drawOverlay('ov-guided', null);
         return;
     }
 
-    const nRgb = await session.get_vol_nerf_turntable_render(NW, NH, yaw, pitch);
-    const bRgb = await session.get_blind_turntable_render(yaw, pitch);
-    const bSplats = showEllipses ? await session.get_blind_turntable_splats(yaw, pitch) : null;
+    const nRgb = await activeSession.get_vol_nerf_turntable_render(NW, NH, yaw, pitch);
+    if (expectedEpoch !== runEpoch) return;
+    const bRgb = await activeSession.get_blind_turntable_render(yaw, pitch);
+    if (expectedEpoch !== runEpoch) return;
+    const bSplats = showEllipses ? await activeSession.get_blind_turntable_splats(yaw, pitch) : null;
+    if (expectedEpoch !== runEpoch) return;
 
     paintRgb('cv-nerf', NW, NH, nRgb);
     paintRgb('cv-blind', W, H, bRgb);
@@ -227,36 +254,39 @@ async function renderAllStages() {
 
     const dbB = computePsnrFromU8(bRgb, gtRgb);
     document.getElementById('score-blind').textContent = `${dbB.toFixed(1)} dB`;
-    document.getElementById('bar-blind').style.width = `${Math.min(100, Math.max(8, (dbB - 14) * 8.5))}%`;
 
     if (seeded) {
-        const gRgb = await session.get_guided_turntable_render(yaw, pitch);
-        const gSplats = showEllipses ? await session.get_guided_turntable_splats(yaw, pitch) : null;
+        const gRgb = await activeSession.get_guided_turntable_render(yaw, pitch);
+        if (expectedEpoch !== runEpoch) return;
+        const gSplats = showEllipses ? await activeSession.get_guided_turntable_splats(yaw, pitch) : null;
+        if (expectedEpoch !== runEpoch) return;
         paintRgb('cv-guided', W, H, gRgb);
         drawOverlay('ov-guided', gSplats);
 
         const dbG = computePsnrFromU8(gRgb, gtRgb);
         document.getElementById('score-guided').textContent = `${dbG.toFixed(1)} dB`;
-        document.getElementById('bar-guided').style.width = `${Math.min(100, Math.max(8, (dbG - 14) * 8.5))}%`;
     } else {
         drawOverlay('ov-guided', null);
     }
 }
 
 async function resetSession(autoStartAfter = false) {
+    const myEpoch = ++runEpoch;
     isRacing = false;
+    loopBusy = false;
     seeded = false;
     step = 0;
-    stepPill.textContent = 'STEP 0';
+    maxSteps = TARGET_STEPS;
+    stepPill.textContent = `STEP 0 / ${maxSteps}`;
     document.getElementById('pill-gt').textContent = `K=${numViews} · 3D`;
     const capEl = document.getElementById('caption-gt');
     if (capEl) capEl.textContent = SCENES[sceneKey].caption;
     document.getElementById('status-nerf').textContent = `0/${WARMUP}`;
-    document.getElementById('bar-nerf').style.width = '0%';
     document.getElementById('score-blind').textContent = '-- dB';
     document.getElementById('score-guided').textContent = 'Wait';
-    document.getElementById('bar-blind').style.width = '0%';
-    document.getElementById('bar-guided').style.width = '0%';
+    setBarInstant('bar-nerf', 0);
+    setBarInstant('bar-blind', 0);
+    setBarInstant('bar-guided', 0);
 
     for (const [id, cw, ch] of [['cv-blind', W, H], ['cv-nerf', NW, NH], ['cv-guided', W, H]]) {
         const ctx = document.getElementById(id).getContext('2d');
@@ -265,7 +295,7 @@ async function resetSession(autoStartAfter = false) {
     }
 
     if (!wasmReady) {
-        await renderAllStages();
+        await renderAllStages(myEpoch);
         return;
     }
 
@@ -282,7 +312,8 @@ async function resetSession(autoStartAfter = false) {
     }
 
     session = create_turntable_3d_session(W, H, numSplats, flatRgb, flatPoses);
-    await renderAllStages();
+    await renderAllStages(myEpoch);
+    if (myEpoch !== runEpoch) return;
     logLine(`Scene '${SCENES[sceneKey].label}' ready: K=${numViews} views, N=${numSplats} splats (${session.get_backend_name()}).`);
 
     if (autoStartAfter) {
@@ -299,10 +330,12 @@ async function resetSession(autoStartAfter = false) {
 async function raceLoop() {
     if (loopBusy || !isRacing || !session) return;
     loopBusy = true;
+    const myEpoch = runEpoch;
+    const activeSession = session;
 
     try {
         step++;
-        stepPill.textContent = `STEP ${step}`;
+        stepPill.textContent = `STEP ${step} / ${maxSteps}`;
 
         if (!userAdjustingCamera) {
             yaw = ((yaw + 0.025 + Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -311,35 +344,49 @@ async function raceLoop() {
 
         const lrBlind = Math.max(0.010, 0.072 * Math.pow(0.988, step - 1));
         if (step <= WARMUP) {
-            session.step_3d_warmup_fair(lrBlind, 0.030);
+            activeSession.step_3d_warmup_fair(lrBlind, 0.030);
             document.getElementById('status-nerf').textContent = `${step}/${WARMUP}`;
-            document.getElementById('bar-nerf').style.width = `${Math.round((step / WARMUP) * 100)}%`;
 
             if (step === WARMUP) {
-                const voxels = await session.seed_from_3d_vol_nerf();
+                const voxels = await activeSession.seed_from_3d_vol_nerf();
+                if (myEpoch !== runEpoch) return;
                 seeded = true;
                 document.getElementById('status-nerf').textContent = '✓ σ Seeded';
                 logLine(`Step ${step}: Extracted ${(voxels.length / 7) | 0} 3D voxels & seeded N=${numSplats} Gaussians.`);
             }
         } else {
             const lrGuided = Math.max(0.010, 0.072 * Math.pow(0.986, step - WARMUP - 1));
-            session.step_3d_race_scheduled(lrBlind, lrGuided);
+            activeSession.step_3d_race_scheduled(lrBlind, lrGuided);
         }
 
-        if (step % 2 === 0 || step === WARMUP) {
-            await renderAllStages();
+        updateStepProgressBars();
+
+        if (step % 2 === 0 || step === WARMUP || step === maxSteps) {
+            await renderAllStages(myEpoch);
+            if (myEpoch !== runEpoch) return;
+        }
+
+        if (step >= maxSteps) {
+            isRacing = false;
+            btnRace.textContent = '▶ +80 More Steps';
+            btnRace.classList.remove('running');
+            logLine(`Step ${step}: Fair 3D race complete — Blind ${document.getElementById('score-blind').textContent} vs Guided ${document.getElementById('score-guided').textContent}.`);
         }
     } catch (err) {
-        console.error('[RaceLoop Error]', err);
-        logLine(`Error: ${err}`);
-        isRacing = false;
-        btnRace.textContent = '▶ Resume 3D Race';
-        btnRace.classList.remove('running');
+        if (myEpoch === runEpoch) {
+            console.error('[RaceLoop Error]', err);
+            logLine(`Error: ${err}`);
+            isRacing = false;
+            btnRace.textContent = '▶ Resume 3D Race';
+            btnRace.classList.remove('running');
+        }
     } finally {
-        loopBusy = false;
+        if (myEpoch === runEpoch) {
+            loopBusy = false;
+        }
     }
 
-    if (isRacing) {
+    if (isRacing && myEpoch === runEpoch) {
         setTimeout(() => requestAnimationFrame(raceLoop), 12);
     }
 }
@@ -355,6 +402,11 @@ async function main() {
         if (!wasmReady || !session) {
             pendingStartClick = true;
             return;
+        }
+        if (!isRacing && step >= maxSteps) {
+            maxSteps += 80;
+            stepPill.textContent = `STEP ${step} / ${maxSteps}`;
+            updateStepProgressBars();
         }
         isRacing = !isRacing;
         btnRace.textContent = isRacing ? '⏸ Pause 3D Race' : (step > 0 ? '▶ Resume 3D Race' : '▶ Start Fair 3D Race');
