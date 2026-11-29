@@ -6,15 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>3D NeRF-Guided Gaussian Splatting — Kerwin Studio · Burn (Rust)</title>
     <meta name="description" content="Interactive 3D Volumetric Ray-Marched NeRF guiding 3D Gaussian Splatting in pure Rust, Burn, and WebAssembly." />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314151a'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23fdfbf6' font-family='system-ui,sans-serif' font-weight='800' font-size='18'%3EK%3C/text%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314151a'/%3E%3Cpath d='M22 5.5h4.5V10M5.5 22v4.5H10' fill='none' stroke='%23fdfbf6' stroke-opacity='.36' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='16' cy='16.5' rx='11' ry='4.6' transform='rotate(-26 16 16.5)' fill='none' stroke='%23fdfbf6' stroke-width='1.9'/%3E%3Cline x1='5.5' y1='5.8' x2='12.5' y2='13' stroke='%23fdfbf6' stroke-opacity='.78' stroke-width='1.5' stroke-linecap='round' stroke-dasharray='1.8 2.2'/%3E%3Ccircle cx='16' cy='16.5' r='4.3' fill='%23e8431f'/%3E%3Ccircle cx='14.7' cy='15.2' r='1.15' fill='%23fdfbf6'/%3E%3Ccircle cx='25.8' cy='11.7' r='2' fill='%23fdfbf6'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="style.css?v=6" />
 </head>
 
 <body>
     <div class="shell">
         <nav class="top-bar" aria-label="Studio Navigation">
             <div class="brand-group">
-                <a class="brand-mark" href="https://magikerwin.github.io/" aria-label="Kerwin Studio Home">K</a>
+                <a class="brand-mark" href="https://magikerwin.github.io/" aria-label="Kerwin Studio Home" title="Kerwin Studio — 3D NeRF-Guided Splats">
+                    <svg viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M22 4.8h5.2V10M4.8 22v5.2H10" fill="none" stroke="#fdfbf6" stroke-opacity="0.38" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                        <ellipse cx="16" cy="16.5" rx="11.4" ry="4.8" transform="rotate(-26 16 16.5)" fill="none" stroke="#fdfbf6" stroke-width="2" />
+                        <line x1="5.2" y1="5.5" x2="12.3" y2="12.9" stroke="#fdfbf6" stroke-opacity="0.8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.8 2.3" />
+                        <circle cx="16" cy="16.5" r="4.5" fill="#e8431f" />
+                        <circle cx="14.6" cy="15.1" r="1.2" fill="#fdfbf6" />
+                        <circle cx="26.2" cy="11.5" r="2.1" fill="#fdfbf6" />
+                    </svg>
+                </a>
                 <a class="brand-crumb" href="https://magikerwin.github.io/">KERWIN <span>/ BURN-3DGS</span></a>
             </div>
             <div class="top-nav">
@@ -74,10 +83,10 @@
 
                 <div class="selector-container">
                     <span class="selector-label">Budget
-                        <button type="button" class="info-trigger" data-tooltip="Total 3D Gaussians N (~1× Starved = 14, ~2× Balanced = 24, ~3× Rich = 36). At N=14, Blind leaves missing gaps while NeRF-seeded splats place ~1 Gaussian per 3D node.">?</button>
+                        <button type="button" class="info-trigger" data-tooltip="Total 3D Gaussians N (~1× Starved = 12, ~2× Balanced = 24, ~3× Rich = 36). At N=12, Blind leaves missing gaps while NeRF-seeded splats place ~1 Gaussian per 3D node.">?</button>
                     </span>
                     <div class="tabs" id="budget-tabs">
-                        <button type="button" class="tab-btn" data-n="14">14 Splats</button>
+                        <button type="button" class="tab-btn" data-n="12">12 Splats</button>
                         <button type="button" class="tab-btn active" data-n="24">24 Splats</button>
                         <button type="button" class="tab-btn" data-n="36">36 Splats</button>
                     </div>
@@ -218,7 +227,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=5"></script>
+    <script type="module" src="index.js?v=6"></script>
 </body>
 
 </html>

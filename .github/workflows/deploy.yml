@@ -40,6 +40,8 @@ jobs:
           curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
       - name: Build WebAssembly Package
+        env:
+          RUSTFLAGS: "-C target-feature=+simd128"
         run: |
           wasm-pack build --target web --out-dir web/pkg
 

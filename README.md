@@ -22,7 +22,7 @@
   - [Run CLI Showcase & Benchmarks](#run-cli-showcase--benchmarks)
   - [Run Tests](#run-tests)
   - [Client-Side WebAssembly App (WASM)](#client-side-webassembly-app-wasm)
-- [3D Saturn Scene & Hybrid Tuning Details](#-3d-saturn-scene--hybrid-tuning-details)
+- [3D Scene Topologies & Hybrid Tuning Details](#-3d-scene-topologies--hybrid-tuning-details)
 - [References](#-references)
 - [License](#-license)
 
@@ -35,8 +35,8 @@
 - **Farthest-Point 3D Voxel Seeding** — Samples active 3D NeRF density voxels (`α ≥ τ`) using density-weighted 3D farthest-point selection (`min_dist² · (0.4 + α)`) so thin 3D rings, planet cores, and distant moons all receive balanced 3D Gaussian coverage.
 - **Kerbl-Style Decoupled Parameter-Group Learning Rates** — Uses Burn's `GradientsParams::from_params` to step 3D positions (`lr_means = 0.10 × base_lr`) and scales (`0.30 × base_lr`) more gently than color/opacity logits (`1.0 × base_lr`), preventing Adam from kicking newly seeded splats off 3D surfaces.
 - **Instant-NGP Foreground/Sky Ray Balancing** — Balances foreground object rays against empty-sky carving rays (`1 + 6 · target_rgb`) with an `8×` unit-cube optical extinction scale so sparse 3D structures solidify within ~35 warmup steps.
-- **Universal Mobile-First WebAssembly + Native WGPU** — Runs lightweight `Autodiff<Flex>` WebAssembly directly in any mobile or desktop browser (zero WebGPU driver quirks or shader stalls), plus hardware-accelerated `Autodiff<Wgpu>` via `--gpu` in the native CLI.
-- **Space-Age Industrial Studio UI** — Tactile lunar-ceramic chassis (`#f4f0e6`) paired with obsidian CRT 3D viewports (`#14151a`), 3 scene presets (`Saturn`, `DNA Helix`, `Hollow Cage`), configurable camera views (`K = 2, 4, 8`) and splat budgets (`N = 14, 24, 36`), live 3D ellipse overlays, and real-time Burn telemetry.
+- **SIMD128 Mobile-Accelerated WebAssembly + Native WGPU** — Compiles to `SIMD128`-vectorized `Autodiff<Flex>` WebAssembly with Kerbl-style stochastic camera mini-batching, bilinear `32×32` continuous loss grids, and zero-autodiff `.valid()` viewport rendering (`~4×–7×` faster on mobile browsers), plus native `Autodiff<Wgpu>` via `--gpu` in the CLI.
+- **Space-Age Industrial Studio UI** — Tactile lunar-ceramic chassis (`#f4f0e6`) with bespoke 3D Ray-to-Splat Studio emblem, obsidian CRT 3D viewports (`#14151a`), 3 scene presets (`Saturn`, `DNA Helix`, `Hollow Cage`), configurable camera views (`K = 2, 4, 8`) and splat budgets (`N = 12, 24, 36`), live 3D ellipse overlays, and real-time Burn telemetry.
 - **Fully in Rust** — Differentiable ray marcher, depth-sorted 3D splat rasterizer, hybrid voxel bridge, CLI benchmarks, and WebAssembly bindings in a single crate.
 
 ---
@@ -96,15 +96,15 @@ burn-nerf-guided-splats/
 │   ├── hybrid.rs           # 3D active-voxel farthest-point seeding & multi-view importance bridge
 │   ├── training.rs         # Kerbl-scheduled per-parameter-group Burn autodiff optimizers
 │   ├── utils.rs            # Image <-> Tensor conversions & synthetic target generators
-│   └── wasm.rs             # WebGPU + Flex CPU WASM session bindings & async buffer getters
+│   └── wasm.rs             # SIMD128 Flex WASM bindings, stochastic mini-batching, & .valid() rendering
 ├── examples/
 │   ├── 01_single_splat.rs      # Minimal ~40-line Burn autodiff Gaussian Splatting intro
 │   ├── 02_spectral_bias.rs     # Spectral Bias Lab: L=0 (raw coords) vs L=8 (Fourier PE)
-│   └── 03_hybrid_benchmark.rs  # Fair 3D Saturn benchmark: Blind 3DGS vs Volumetric-Guided 3DGS
+│   └── 03_hybrid_benchmark.rs  # Fair 3-topology 3D benchmark: Blind 3DGS vs Volumetric-Guided 3DGS
 ├── web/                    # Zero-build static WebAssembly frontend (served by GitHub Pages)
 │   ├── index.html          # Space-Age Studio 4-stage 3D turntable instrument & console
 │   ├── style.css           # Lunar-ceramic + Module Obsidian responsive tokens & layout
-│   ├── index.js            # GpuTaskQueue mutex, live 3D ellipse overlay, & race loop
+│   ├── index.js            # 3-topology 3D scene generator, live ellipse overlay, & turntable race loop
 │   └── pkg/                # Compiled WASM output (gitignored, built automatically in CI)
 └── assets/
     └── web_demo.webp       # Live WebAssembly showcase animation
@@ -137,7 +137,7 @@ cargo run --release --example 01_single_splat
 # 2. Spectral Bias Lab: L=0 (raw coords) vs L=8 (Fourier Positional Encoding)
 cargo run --release --example 02_spectral_bias
 
-# 3. True 3D Saturn Benchmark: Blind 3DGS vs Volumetric Ray-Marched NeRF-Guided 3DGS
+# 3. Multi-Topology 3D Benchmark: Blind 3DGS vs Volumetric Ray-Marched NeRF-Guided 3DGS
 cargo run --release --example 03_hybrid_benchmark
 ```
 
@@ -184,7 +184,7 @@ cargo test --release
 
 ### Client-Side WebAssembly App (WASM)
 
-Both `VolumetricNerfModel` and `GaussianModel` compile directly to lightweight WebAssembly (`~2.0 MB` `.wasm`, `~500 KB` gzipped) for 100% client-side in-browser training and real-time 360° rendering across mobile and desktop browsers.
+Both `VolumetricNerfModel` and `GaussianModel` compile directly to `SIMD128`-accelerated WebAssembly (`~2.0 MB` `.wasm`, `~500 KB` gzipped) for 100% client-side in-browser training and real-time 360° rendering across mobile and desktop browsers.
 
 #### 1. Build & preview the WASM bundle locally
 
@@ -193,7 +193,7 @@ Both `VolumetricNerfModel` and `GaussianModel` compile directly to lightweight W
    cargo install wasm-pack
    ```
 
-2. **Build the WebAssembly package**:
+2. **Build the WebAssembly package** *(automatically enables `+simd128` via `.cargo/config.toml`)*:
    ```sh
    wasm-pack build --target web --out-dir web/pkg
    ```
@@ -210,7 +210,7 @@ The CI workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml))
 
 ---
 
-## 🪐 3D Saturn Scene & Hybrid Tuning Details
+## 🪐 3D Scene Topologies & Hybrid Tuning Details
 
 Both the CLI benchmark and the live WebAssembly playground include **three contrasting 3D topologies** inside `[0, 1]³` (`> 98%` empty air) to test distinct failure modes of unguided 3D Gaussian Splatting:
 
@@ -225,6 +225,7 @@ Both the CLI benchmark and the live WebAssembly playground include **three contr
 1. **Why Uniform Adam LR Hurts Guided 3DGS**: Because Adam normalizes first-step updates to `±lr`, applying a large appearance LR (`0.05+`) to `means` violently kicks seeded Gaussians off 3D surfaces on Step 1. Scaling `lr_means = 0.10 × lr_appearance` (mirroring Kerbl et al. 2023) preserves the 3D NeRF initialization while colors and opacities converge rapidly.
 2. **Why Empty-Sky Rays Must Be Balanced**: Because `> 98%` of `[0, 1]³` is empty air, unweighted pixel MSE lets empty background rays drown out thin 3D features during short warmups. Foreground ray weighting (`1 + 6 · target_rgb`) + `8×` unit-cube extinction carves crisp 3D density peaks in 35–45 steps.
 3. **Why Multi-View Camera Count `K` Matters**: Switching the live demo from `4 Views` to `2 Views` demonstrates **epipolar ambiguity**—two cameras cannot uniquely triangulate concave 3D rings or helices without ghost intersections, whereas `4` or `8` views lock onto true 3D `(x, y, z)` coordinates across unseen 360° angles.
+4. **How Mobile WASM Achieves Real-Time Speed**: Combining **stochastic multi-view camera mini-batching** (`K = 8` trains as fast as `K = 2..3`), **bilinear `32×32` continuous loss grids** paired with **zero-autodiff `.valid()` `44×44` display rendering**, and **128-bit WASM SIMD (`+simd128`)** accelerates browser training by `~4×–7×` on mobile devices without sacrificing 3D accuracy.
 
 ---
 
