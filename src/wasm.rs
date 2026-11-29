@@ -96,9 +96,9 @@ impl WasmTrainingSession {
     ) -> Self {
         let device = Default::default();
         let full_shape = [height, width, 3];
-        // Decoupled continuous 3DGS loss resolution (32×32 = ~1.9× fewer pixels than 44×44 display)
-        let tw = 32.min(width);
-        let th = 32.min(height);
+        // Decoupled continuous 3DGS loss resolution (36×36 vs 44×44 display)
+        let tw = 36.min(width);
+        let th = 36.min(height);
         // Coarse 3D Volumetric NeRF ray-marching grid (16×16)
         let cw = 16.min(width);
         let ch = 16.min(height);
@@ -191,7 +191,7 @@ impl WasmTrainingSession {
     }
 
     pub fn step_3d_warmup_fair(&mut self, lr_blind: f64, lr_vol_nerf: f64) {
-        let gs_batch = select_view_minibatch(&self.turntable_views, self.step_cursor, 2);
+        let gs_batch = select_view_minibatch(&self.turntable_views, self.step_cursor, 4);
         let nerf_batch = select_view_minibatch(&self.coarse_turntable_views, self.step_cursor, 4);
         self.step_cursor = self.step_cursor.wrapping_add(1);
 
@@ -213,14 +213,18 @@ impl WasmTrainingSession {
     }
 
     pub fn step_3d_race_fast(&mut self, lr: f64) {
-        let gs_batch = select_view_minibatch(&self.turntable_views, self.step_cursor, 3);
+        self.step_3d_race_scheduled(lr, lr);
+    }
+
+    pub fn step_3d_race_scheduled(&mut self, lr_blind: f64, lr_guided: f64) {
+        let gs_batch = select_view_minibatch(&self.turntable_views, self.step_cursor, 4);
         self.step_cursor = self.step_cursor.wrapping_add(1);
 
         let (b_up, _) = train_step_gaussian_turntable(
             self.blind_gaussian_model.clone(),
             &mut self.blind_gaussian_optim,
             &gs_batch,
-            lr,
+            lr_blind,
         );
         self.blind_gaussian_model = b_up;
 
@@ -228,7 +232,7 @@ impl WasmTrainingSession {
             self.gaussian_model.clone(),
             &mut self.gaussian_optim,
             &gs_batch,
-            lr,
+            lr_guided,
         );
         self.gaussian_model = g_up;
     }

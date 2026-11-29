@@ -144,8 +144,25 @@ pub fn train_step_gaussian_turntable_scheduled<B: AutodiffBackend, O>(
 where
     O: Optimizer<crate::model::gaussian::GaussianModel<B>, B>,
 {
-    let loss = model.forward_loss_turntable(views);
-    let loss_inner = loss.clone().inner();
+    let rgb_loss = model.forward_loss_turntable(views);
+    let loss_inner = rgb_loss.clone().inner();
+
+    // Dissolve invisible "black shield" floaters on black backgrounds (Kerbl 3DGS degeneracy):
+    // A splat with rgb -> 0 and high opacity has ~0 gradient on black sky yet occludes geometry behind it!
+    let opac = burn::tensor::activation::sigmoid(model.opacities.val()); // [N, 1]
+    let darkness = burn::tensor::activation::sigmoid(model.colors.val())
+        .mean_dim(1)
+        .mul_scalar(-1.0)
+        .add_scalar(1.0)
+        .powf_scalar(4.0);
+    let floater_reg = opac
+        .clone()
+        .mul(darkness)
+        .mean()
+        .mul_scalar(0.018)
+        .add(opac.mean().mul_scalar(0.0006));
+    let loss = rgb_loss.add(floater_reg);
+
     let mut raw_grads = loss.backward();
 
     let grads_means = GradientsParams::from_params(&mut raw_grads, &model, &[model.means.id]);

@@ -499,21 +499,36 @@ pub fn seed_gaussians_from_3d_volume<B: Backend>(
     let m = volume_voxels.len() / 7;
     let mut rng = rand::thread_rng();
 
-    // Rank all 3D voxels by learned density alpha descending
+    // Rank all 3D voxels by emitted radiance salience: voxel_alpha * max(r, g, b)
+    // Rejects dark outer halo voxels that would otherwise spawn black occluder splats!
+    let voxel_salience = |i: usize| -> f32 {
+        let b = i * 7;
+        let lum = volume_voxels[b + 3]
+            .max(volume_voxels[b + 4])
+            .max(volume_voxels[b + 5]);
+        volume_voxels[b + 6] * (0.15 + 0.85 * lum)
+    };
+
     let mut order: Vec<usize> = (0..m).collect();
     order.sort_by(|&a, &b| {
-        volume_voxels[b * 7 + 6]
-            .partial_cmp(&volume_voxels[a * 7 + 6])
+        voxel_salience(b)
+            .partial_cmp(&voxel_salience(a))
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    let max_a = order.first().map(|&i| volume_voxels[i * 7 + 6]).unwrap_or(0.0);
-    let min_a = order.last().map(|&i| volume_voxels[i * 7 + 6]).unwrap_or(0.0);
-    let cutoff = min_a + 0.35 * (max_a - min_a);
+    let max_s = order.first().map(|&i| voxel_salience(i)).unwrap_or(0.0);
+    let min_s = order.last().map(|&i| voxel_salience(i)).unwrap_or(0.0);
+    let cutoff = min_s + 0.42 * (max_s - min_s);
     let active: Vec<usize> = order
         .iter()
         .copied()
-        .filter(|&i| volume_voxels[i * 7 + 6] >= cutoff && max_a > min_a + 1e-4)
+        .filter(|&i| {
+            let b = i * 7;
+            let lum = volume_voxels[b + 3]
+                .max(volume_voxels[b + 4])
+                .max(volume_voxels[b + 5]);
+            voxel_salience(i) >= cutoff && lum >= 0.12 && max_s > min_s + 1e-4
+        })
         .collect();
 
     let candidates = if active.is_empty() {
@@ -522,7 +537,7 @@ pub fn seed_gaussians_from_3d_volume<B: Backend>(
         &active[..]
     };
 
-    // Density-weighted 3D farthest-point selection across active voxels
+    // Radiance-weighted 3D farthest-point selection across active voxels
     let mut chosen: Vec<usize> = Vec::with_capacity(num_gaussians);
     if !candidates.is_empty() {
         chosen.push(candidates[0]);
@@ -541,7 +556,7 @@ pub fn seed_gaussians_from_3d_volume<B: Backend>(
                         min_d2 = d2;
                     }
                 }
-                let score = min_d2 * (0.4 + volume_voxels[cb + 6]);
+                let score = min_d2 * (0.35 + voxel_salience(cand));
                 if score > best_score {
                     best_score = score;
                     best_idx = cand;
@@ -552,7 +567,7 @@ pub fn seed_gaussians_from_3d_volume<B: Backend>(
     }
 
     let logit = |p: f32| {
-        let cl = p.clamp(0.02, 0.98);
+        let cl = p.clamp(0.03, 0.97);
         (cl / (1.0 - cl)).ln()
     };
 
@@ -573,12 +588,32 @@ pub fn seed_gaussians_from_3d_volume<B: Backend>(
         sampled_means.push((volume_voxels[base + 1] + jy).clamp(0.04, 0.96));
         sampled_means.push((volume_voxels[base + 2] + jz).clamp(0.04, 0.96));
 
-        sampled_colors.push(logit(volume_voxels[base + 3]));
-        sampled_colors.push(logit(volume_voxels[base + 4]));
-        sampled_colors.push(logit(volume_voxels[base + 5]));
+        // Chromaticity-preserving luminance floor (>= 0.35) so translucent early-NeRF voxels
+        // never initialize near rgb = 0 (where dL/d_opacity vanishes into black ghost occluders!)
+        let (mut r, mut g, mut b) = (
+            volume_voxels[base + 3],
+            volume_voxels[base + 4],
+            volume_voxels[base + 5],
+        );
+        let max_c = r.max(g).max(b);
+        if max_c > 1e-3 && max_c < 0.38 {
+            let gain = 0.38 / max_c;
+            r *= gain;
+            g *= gain;
+            b *= gain;
+        } else if max_c <= 1e-3 {
+            r = 0.38;
+            g = 0.38;
+            b = 0.38;
+        }
+
+        sampled_colors.push(logit(r));
+        sampled_colors.push(logit(g));
+        sampled_colors.push(logit(b));
 
         sampled_scales.extend_from_slice(&[-3.05_f32, -3.05_f32]);
-        sampled_opacities.push(1.2_f32);
+        // Semi-transparent initial opacity (sigmoid(0.35) = 0.59) so back-layer splats receive strong gradients
+        sampled_opacities.push(0.35_f32);
     }
 
     let mut model = GaussianModel::<B>::new(num_gaussians, device);
