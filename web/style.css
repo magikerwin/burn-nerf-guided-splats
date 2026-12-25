@@ -9,6 +9,8 @@
     --obsidian: #14151a;
     --vermilion: #dc3b19;
     --accent: #e8431f;
+    --accent-fill: #c83716;
+    --accent-fill-hover: #b22f11;
     --cobalt: #1e4dd8;
     --teal: #0b7a75;
     --forest: #0f5b42;
@@ -16,12 +18,13 @@
 
     --ink: #14151a;
     --ink-soft: #4c4d57;
-    --muted: #7c7b82;
+    --muted: #5e5d66;
     --hairline: rgba(20, 21, 26, 0.11);
     --hairline-hi: rgba(20, 21, 26, 0.24);
 
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -85,7 +88,7 @@ body {
     text-decoration: none;
     box-shadow: inset 0 1px 0 rgba(248, 245, 238, 0.2), 0 2px 6px rgba(20, 21, 26, 0.16);
     flex-shrink: 0;
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 0.18s var(--ease-studio), box-shadow 0.18s var(--ease-studio);
 }
 
 .brand-mark:hover {
@@ -133,12 +136,20 @@ body {
     border: 1px solid var(--hairline-hi);
     background: var(--card);
     box-shadow: inset 0 1px 0 #ffffff;
-    transition: border-color 0.18s ease, color 0.18s ease;
+    transition: border-color 0.18s var(--ease-studio), color 0.18s var(--ease-studio);
 }
 
 .nav-link:hover {
-    color: var(--accent);
-    border-color: var(--accent);
+    color: var(--accent-fill);
+    border-color: var(--accent-fill);
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--accent-fill);
+    outline-offset: 2px;
 }
 
 /* Studio Hero Header with Subtle Orbital Reticle */
@@ -246,6 +257,7 @@ body {
     padding: 1px 5px;
     border-radius: 5px;
     border: 1px solid var(--hairline);
+    white-space: nowrap;
 }
 
 /* Molded Warm Putty Parameter Deck */
@@ -286,7 +298,7 @@ body {
 }
 
 .tab-btn {
-    background: transparent;
+    background-color: transparent;
     border: 1px solid transparent;
     color: var(--ink-soft);
     padding: 5px 11px;
@@ -298,19 +310,23 @@ body {
     white-space: nowrap;
     border-radius: 999px;
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition:
+        color 0.16s var(--ease-studio),
+        background-color 0.16s var(--ease-studio),
+        border-color 0.16s var(--ease-studio),
+        box-shadow 0.16s var(--ease-studio);
 }
 
 .tab-btn:hover {
     color: var(--ink);
-    background: rgba(253, 251, 246, 0.65);
+    background-color: rgba(253, 251, 246, 0.65);
 }
 
 .tab-btn.active {
     color: #ffffff;
-    background: var(--accent);
-    border-color: var(--vermilion);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(232, 67, 31, 0.26);
+    background-color: var(--accent-fill);
+    border-color: var(--accent-fill-hover);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(200, 55, 22, 0.28);
 }
 
 /* Primary Instrument Chassis Card */
@@ -499,9 +515,9 @@ body {
 }
 
 .primary-btn {
-    background: var(--accent);
+    background-color: var(--accent-fill);
     color: #ffffff;
-    border: 1px solid #b82f10;
+    border: 1px solid #9f290e;
     padding: 10px 18px;
     border-radius: 11px;
     font-family: var(--mono);
@@ -510,24 +526,24 @@ body {
     letter-spacing: 0.08em;
     text-transform: uppercase;
     cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 10px rgba(232, 67, 31, 0.25);
-    transition: transform 0.14s ease, background 0.14s ease;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 10px rgba(200, 55, 22, 0.26);
+    transition: transform 0.14s var(--ease-studio), background-color 0.14s var(--ease-studio);
     white-space: nowrap;
 }
 
 .primary-btn:hover {
-    background: var(--vermilion);
+    background-color: var(--accent-fill-hover);
     transform: translateY(-1px);
 }
 
 .primary-btn.running {
-    background: var(--obsidian);
+    background-color: var(--obsidian);
     border-color: var(--obsidian);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .secondary-btn {
-    background: var(--card);
+    background-color: var(--card);
     color: var(--ink);
     border: 1px solid var(--hairline-hi);
     padding: 10px 14px;
@@ -539,7 +555,7 @@ body {
     text-transform: uppercase;
     cursor: pointer;
     box-shadow: inset 0 1px 0 #ffffff;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.15s var(--ease-studio);
 }
 
 .secondary-btn:hover {
@@ -661,7 +677,7 @@ body {
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--accent-fill);
 }
 
 .insight-box.cobalt .insight-kicker { color: var(--cobalt); }
@@ -688,7 +704,7 @@ body {
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    background: rgba(20, 21, 26, 0.1);
+    background-color: rgba(20, 21, 26, 0.1);
     color: var(--ink-soft);
     font-family: var(--mono);
     font-size: 9.5px;
@@ -697,9 +713,9 @@ body {
     margin-left: 5px;
     position: relative;
     border: none;
-    outline: none;
     user-select: none;
     flex-shrink: 0;
+    transition: background-color 0.15s var(--ease-studio), color 0.15s var(--ease-studio);
 }
 
 .stage-tile .info-trigger {
@@ -707,13 +723,13 @@ body {
     height: 14px;
     font-size: 9px;
     margin-left: 4px;
-    background: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.12);
     color: #d7d4cb;
 }
 
 .info-trigger:hover,
-.info-trigger:focus {
-    background: var(--accent);
+.info-trigger:focus-visible {
+    background-color: var(--accent-fill);
     color: #ffffff;
 }
 
@@ -739,7 +755,7 @@ body {
     z-index: 100;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.16s ease, transform 0.16s ease;
+    transition: opacity 0.16s var(--ease-studio), transform 0.16s var(--ease-studio);
     line-height: 1.38;
     text-align: left;
 }
@@ -820,36 +836,103 @@ footer a {
 }
 
 footer a:hover {
-    color: var(--accent);
-    border-color: var(--accent);
+    color: var(--accent-fill);
+    border-color: var(--accent-fill);
 }
 
-/* Responsive Mobile Layout (390x844 Portrait & 915x412 Landscape) */
+/* Responsive Mobile Layout (390x844 / 360x800 Portrait & 915x412 Landscape) */
 @media (max-width: 820px) {
     body {
-        padding: 12px 12px 32px;
+        padding: 8px 10px 28px;
+    }
+
+    .shell {
+        gap: 10px;
+    }
+
+    .top-bar {
+        padding-bottom: 8px;
+    }
+
+    .hide-xs {
+        display: none;
     }
 
     .studio-hero {
-        padding: 16px;
+        padding: 12px 13px;
         border-radius: 18px;
+        gap: 8px;
+    }
+
+    .hero-top {
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+
+    .telemetry-pill {
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        padding: 4px 8px;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .status-badge {
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        padding: 4px 9px;
+    }
+
+    .hero-copy {
+        gap: 4px;
+    }
+
+    .hero-copy h1 {
+        font-size: 1.32rem;
+        line-height: 1.1;
+    }
+
+    .hero-copy p {
+        font-size: 0.81rem;
+        line-height: 1.38;
+    }
+
+    .selector-deck {
+        gap: 6px;
+        padding-top: 2px;
+    }
+
+    .selector-container {
+        gap: 6px;
+        padding: 3px 4px 3px 9px;
+    }
+
+    .tab-btn {
+        font-size: 9.5px;
+        padding: 4px 8px;
+        letter-spacing: 0.04em;
     }
 
     .instrument-card {
-        padding: 13px;
+        padding: 11px;
         border-radius: 18px;
-        gap: 12px;
+        gap: 9px;
+    }
+
+    .sec-kicker {
+        font-size: 9.5px;
+        letter-spacing: 0.07em;
     }
 
     .stages-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 9px;
+        gap: 8px;
     }
 
     .stage-tile {
-        padding: 9px;
+        padding: 8px;
         border-radius: 14px;
-        gap: 6px;
+        gap: 5px;
     }
 
     .stage-title {
@@ -861,24 +944,13 @@ footer a:hover {
         display: none;
     }
 
-    .selector-container {
-        gap: 6px;
-        padding: 3px 5px 3px 10px;
-    }
-
-    .tab-btn {
-        font-size: 9.5px;
-        padding: 5px 8px;
-        letter-spacing: 0.04em;
-    }
-
     .metric-pill {
         font-size: 9px;
         padding: 2px 6px;
     }
 
     .canvas-wrapper {
-        max-width: 155px;
+        max-width: 132px;
         margin: 0 auto;
     }
 
@@ -888,8 +960,8 @@ footer a:hover {
 
     .controls-panel {
         grid-template-columns: 1fr;
-        gap: 9px;
-        padding: 10px;
+        gap: 8px;
+        padding: 9px;
     }
 
     .btn-group {
@@ -898,15 +970,51 @@ footer a:hover {
 
     .primary-btn {
         flex: 1;
+        padding: 9px 14px;
+    }
+
+    .secondary-btn {
+        padding: 9px 12px;
     }
 
     .sliders-row {
         grid-template-columns: 1fr;
-        gap: 8px;
+        gap: 7px;
     }
 
     .insights-grid {
         grid-template-columns: 1fr;
         gap: 10px;
     }
+}
+
+/* Reduced Motion Accessibility (OS prefers-reduced-motion & ?reducedMotion=1 QA hook) */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .brand-mark:hover,
+    .primary-btn:hover {
+        transform: none;
+    }
+}
+
+html.is-reduced-motion *,
+html.is-reduced-motion *::before,
+html.is-reduced-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+html.is-reduced-motion .brand-mark:hover,
+html.is-reduced-motion .primary-btn:hover {
+    transform: none;
 }
