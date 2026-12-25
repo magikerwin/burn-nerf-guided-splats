@@ -1,7 +1,7 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=10';
+} from './pkg/burn_nerf_guided_splats.js?v=12';
 
 const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 42, TARGET_STEPS = 160;
 
@@ -82,6 +82,16 @@ let yaw = 0.55;
 let pitch = 0.26;
 let showEllipses = true;
 let userAdjustingCamera = false;
+
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const forceReducedMotion = new URLSearchParams(window.location.search).get('reducedMotion') === '1';
+function syncReducedMotionClass() {
+    const active = forceReducedMotion || reducedMotionQuery.matches;
+    document.documentElement.classList.toggle('is-reduced-motion', active);
+    return active;
+}
+syncReducedMotionClass();
+reducedMotionQuery.addEventListener?.('change', syncReducedMotionClass);
 
 const backendPill = document.getElementById('backend-pill');
 const stepPill = document.getElementById('step-pill');
@@ -337,7 +347,7 @@ async function raceLoop() {
         step++;
         stepPill.textContent = `STEP ${step} / ${maxSteps}`;
 
-        if (!userAdjustingCamera) {
+        if (!userAdjustingCamera && !syncReducedMotionClass()) {
             yaw = ((yaw + 0.025 + Math.PI) % (2 * Math.PI)) - Math.PI;
             yawSlider.value = yaw.toFixed(2);
         }
@@ -463,7 +473,7 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=10' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=12' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;
