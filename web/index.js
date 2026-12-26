@@ -101,6 +101,80 @@ const yawSlider = document.getElementById('yaw-slider');
 const pitchSlider = document.getElementById('pitch-slider');
 const chkEllipses = document.getElementById('chk-ellipses');
 const logsBox = document.getElementById('systemLogsBox');
+const tabModeLab = document.getElementById('tab-mode-lab');
+const tabModeReport = document.getElementById('tab-mode-report');
+const viewLab = document.getElementById('view-lab');
+const viewReport = document.getElementById('view-report');
+let activeMode = 'lab';
+
+function setActiveMode(nextMode, { updateUrl = true, scrollTarget = null, focusTab = false } = {}) {
+    const mode = nextMode === 'report' ? 'report' : 'lab';
+    const isReport = mode === 'report';
+    activeMode = mode;
+
+    if (isReport && isRacing) {
+        isRacing = false;
+        if (btnRace) {
+            btnRace.textContent = step >= maxSteps ? '▶ +80 More Steps' : (step > 0 ? '▶ Resume 3D Race' : '▶ Start Fair 3D Race');
+            btnRace.classList.remove('running');
+        }
+        logLine('Paused live 3D race while reading Technical Report.');
+    }
+
+    document.documentElement.classList.toggle('mode-report', isReport);
+    if (viewLab) viewLab.hidden = isReport;
+    if (viewReport) viewReport.hidden = !isReport;
+
+    if (tabModeLab && tabModeReport) {
+        tabModeLab.classList.toggle('active', !isReport);
+        tabModeLab.setAttribute('aria-selected', String(!isReport));
+        tabModeLab.tabIndex = isReport ? -1 : 0;
+
+        tabModeReport.classList.toggle('active', isReport);
+        tabModeReport.setAttribute('aria-selected', String(isReport));
+        tabModeReport.tabIndex = isReport ? 0 : -1;
+
+        if (focusTab) {
+            (isReport ? tabModeReport : tabModeLab).focus();
+        }
+    }
+
+    if (updateUrl) {
+        const url = new URL(window.location.href);
+        if (isReport) {
+            url.searchParams.delete('view');
+            url.hash = 'report';
+        } else {
+            url.searchParams.delete('view');
+            url.hash = scrollTarget === 'architecture' ? 'architecture' : '';
+        }
+        const nextHref = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(null, '', nextHref);
+    }
+
+    if (!isReport && scrollTarget === 'architecture') {
+        const archEl = document.getElementById('architecture');
+        if (archEl) {
+            requestAnimationFrame(() => {
+                archEl.scrollIntoView({ behavior: syncReducedMotionClass() ? 'auto' : 'smooth', block: 'start' });
+            });
+        }
+    }
+}
+
+function syncModeFromLocation() {
+    const hash = (window.location.hash || '').toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = (params.get('view') || '').toLowerCase();
+
+    if (hash === '#architecture') {
+        setActiveMode('lab', { updateUrl: false, scrollTarget: 'architecture' });
+    } else if (hash === '#report' || hash.startsWith('#report-') || viewParam === 'report') {
+        setActiveMode('report', { updateUrl: false });
+    } else {
+        setActiveMode('lab', { updateUrl: false });
+    }
+}
 
 function logLine(msg) {
     if (!logsBox) return;
@@ -402,6 +476,43 @@ async function raceLoop() {
 }
 
 async function main() {
+    syncModeFromLocation();
+    window.addEventListener('hashchange', syncModeFromLocation);
+    window.addEventListener('popstate', syncModeFromLocation);
+
+    [tabModeLab, tabModeReport].forEach(tab => {
+        if (!tab) return;
+        tab.addEventListener('click', () => {
+            const next = tab.dataset.mode;
+            if (next !== activeMode) {
+                setActiveMode(next, { updateUrl: true });
+                window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+        });
+        tab.addEventListener('keydown', e => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const next = activeMode === 'lab' ? 'report' : 'lab';
+                setActiveMode(next, { updateUrl: true, focusTab: true });
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                setActiveMode('lab', { updateUrl: true, focusTab: true });
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                setActiveMode('report', { updateUrl: true, focusTab: true });
+            }
+        });
+    });
+
+    document.addEventListener('click', e => {
+        const trigger = e.target.closest('[data-switch-mode]');
+        if (!trigger) return;
+        e.preventDefault();
+        const targetMode = trigger.dataset.switchMode;
+        setActiveMode(targetMode, { updateUrl: true });
+        window.scrollTo({ top: 0, behavior: syncReducedMotionClass() ? 'auto' : 'smooth' });
+    });
+
     btnRace.disabled = true;
     btnRace.textContent = '⏳ Loading WASM...';
     await renderAllStages();
