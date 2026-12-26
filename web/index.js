@@ -162,6 +162,82 @@ function setActiveMode(nextMode, { updateUrl = true, scrollTarget = null, focusT
     }
 }
 
+const WT_SCENE_META = {
+    saturn: {
+        blindDb: '20.37 dB',
+        guidedDb: '23.86 dB (+3.48)',
+        blindNote: 'Dead gradients strand splats in empty corners',
+        guidedNote: 'All N splats spawn on active ring, core & moons',
+        summaryHtml: 'Saturn Ring: random splats miss thin ring nodes and distant moons; volumetric seeding adds <strong>+3.48 dB</strong> in less wall-clock time.'
+    },
+    helix: {
+        blindDb: '17.23 dB',
+        guidedDb: '23.19 dB (+5.96)',
+        blindNote: 'Stretched 2D impostors smear across both spirals',
+        guidedNote: 'Farthest-point voxels separate both 3D strands',
+        summaryHtml: '3D DNA Helix: overlapping 2D silhouettes trap random splats between spirals; volumetric seeding adds <strong>+5.96 dB</strong> and cuts runtime by 11%.'
+    },
+    cage: {
+        blindDb: '18.20 dB',
+        guidedDb: '20.64 dB (+2.44)',
+        blindNote: 'Splats spawned inside hollow core get trapped',
+        guidedNote: 'Ray carving clears hollow interior & seeds outer frame',
+        summaryHtml: 'Hollow 3D Cage: random splats trapped inside the 100% empty interior blur novel views; volumetric seeding adds <strong>+2.44 dB</strong> and cuts runtime by 12%.'
+    }
+};
+
+let activeBeat = 1;
+let walkthroughPaused = syncReducedMotionClass();
+
+function updateWalkthroughSceneUi(key) {
+    const meta = WT_SCENE_META[key] || WT_SCENE_META.saturn;
+    document.querySelectorAll('.wt-scene-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.wtScene === key);
+    });
+    for (const k of ['saturn', 'helix', 'cage']) {
+        const g = document.getElementById(`wt-geom-${k}`);
+        if (g) g.toggleAttribute('hidden', k !== key);
+    }
+    const blindDbEl = document.getElementById('wt-blind-db');
+    const guidedDbEl = document.getElementById('wt-guided-db');
+    const blindNoteEl = document.getElementById('wt-blind-note');
+    const guidedNoteEl = document.getElementById('wt-guided-note');
+    const summaryEl = document.getElementById('wt-scene-summary');
+    if (blindDbEl) blindDbEl.textContent = meta.blindDb;
+    if (guidedDbEl) guidedDbEl.textContent = meta.guidedDb;
+    if (blindNoteEl) blindNoteEl.textContent = meta.blindNote;
+    if (guidedNoteEl) guidedNoteEl.textContent = meta.guidedNote;
+    if (summaryEl) summaryEl.innerHTML = meta.summaryHtml;
+}
+
+function setWalkthroughBeat(nextBeat, { focusTab = false } = {}) {
+    const beat = Math.min(4, Math.max(1, parseInt(nextBeat, 10) || 1));
+    activeBeat = beat;
+    for (let i = 1; i <= 4; i++) {
+        const tab = document.getElementById(`wt-tab-${i}`);
+        const panel = document.getElementById(`wt-panel-${i}`);
+        const isCurrent = i === beat;
+        if (tab) {
+            tab.classList.toggle('active', isCurrent);
+            tab.setAttribute('aria-selected', String(isCurrent));
+            tab.tabIndex = isCurrent ? 0 : -1;
+            if (isCurrent && focusTab) tab.focus();
+        }
+        if (panel) panel.hidden = !isCurrent;
+    }
+}
+
+function setWalkthroughMotionPaused(paused) {
+    walkthroughPaused = Boolean(paused);
+    const card = document.getElementById('walkthrough-card');
+    const btn = document.getElementById('btn-walkthrough-motion');
+    if (card) card.classList.toggle('is-motion-paused', walkthroughPaused);
+    if (btn) {
+        btn.setAttribute('aria-pressed', String(walkthroughPaused));
+        btn.textContent = walkthroughPaused ? '▶ Play Motion' : '⏸ Pause Motion';
+    }
+}
+
 function syncModeFromLocation() {
     const hash = (window.location.hash || '').toLowerCase();
     const params = new URLSearchParams(window.location.search);
@@ -540,12 +616,57 @@ async function main() {
         resetSession(false);
     };
 
+    setWalkthroughMotionPaused(walkthroughPaused);
+    updateWalkthroughSceneUi(sceneKey);
+
+    const motionBtn = document.getElementById('btn-walkthrough-motion');
+    if (motionBtn) {
+        motionBtn.addEventListener('click', () => {
+            setWalkthroughMotionPaused(!walkthroughPaused);
+        });
+    }
+
+    document.querySelectorAll('.beat-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            setWalkthroughBeat(tab.dataset.beat);
+        });
+        tab.addEventListener('keydown', e => {
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                setWalkthroughBeat(activeBeat === 4 ? 1 : activeBeat + 1, { focusTab: true });
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setWalkthroughBeat(activeBeat === 1 ? 4 : activeBeat - 1, { focusTab: true });
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                setWalkthroughBeat(1, { focusTab: true });
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                setWalkthroughBeat(4, { focusTab: true });
+            }
+        });
+    });
+
+    async function selectSceneBidirectional(nextScene) {
+        if (!SCENES[nextScene]) return;
+        sceneKey = nextScene;
+        document.querySelectorAll('#scene-tabs .tab-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.scene === nextScene);
+        });
+        updateWalkthroughSceneUi(nextScene);
+        await resetSession(false);
+    }
+
     document.querySelectorAll('#scene-tabs .tab-btn').forEach(btn => {
         btn.onclick = async () => {
-            sceneKey = btn.dataset.scene;
-            document.querySelectorAll('#scene-tabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-            await resetSession(false);
+            await selectSceneBidirectional(btn.dataset.scene);
         };
+    });
+
+    document.querySelectorAll('.wt-scene-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            await selectSceneBidirectional(btn.dataset.wtScene);
+        });
     });
 
     document.querySelectorAll('#view-tabs .tab-btn').forEach(btn => {
