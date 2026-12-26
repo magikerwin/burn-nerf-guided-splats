@@ -213,24 +213,350 @@
 
         <section id="architecture" class="arch-section">
             <div class="sec-head">
-                <span class="sec-kicker">02 · Pipeline Architecture</span>
+                <span class="sec-kicker">02 · Visual Walkthrough</span>
+                <button type="button" id="btn-walkthrough-motion" class="walkthrough-motion-btn" aria-pressed="false">⏸ Pause Motion</button>
             </div>
-            <div class="insights-grid">
-                <article class="insight-box cobalt">
-                    <span class="insight-kicker">Volumetric Ray Marching</span>
-                    <h4>Foreground-Balanced 3D Discovery</h4>
-                    <p>98.5% of <code>[0,1]³</code> is empty air. Balancing foreground vs. sky rays with <code>8×</code> unit-cube extinction carves crisp 3D density <code>σ(x,y,z)</code> in 42 steps.</p>
-                </article>
-                <article class="insight-box">
-                    <span class="insight-kicker">Voxel-to-Splat Bridge</span>
-                    <h4>Radiance-Weighted 3D Seeding</h4>
-                    <p>Active NeRF voxels seed all <code>N</code> Gaussians via <code>min_dist² · (0.35 + α·lum)</code> so rings, cores, and DNA strands receive balanced splats without dark fringe ghosts.</p>
-                </article>
-                <article class="insight-box teal">
-                    <span class="insight-kicker">Differentiable 3DGS</span>
-                    <h4>Decoupled LR &amp; Anti-Floater Decay</h4>
-                    <p>Burn's <code>GradientsParams::from_params</code> steps <code>means</code> at <code>0.1×</code> with exponential LR decay and dark-occluder regularization across 360° views.</p>
-                </article>
+
+            <div id="walkthrough-card" class="walkthrough-card">
+                <div class="beat-tabs" role="tablist" aria-label="Pipeline Visual Walkthrough">
+                    <button type="button" id="wt-tab-1" class="beat-tab active" role="tab" aria-selected="true" aria-controls="wt-panel-1" tabindex="0" data-beat="1">
+                        <span class="beat-num">01</span>
+                        <span class="beat-label">Failure: The Blind Splat Trap</span>
+                    </button>
+                    <button type="button" id="wt-tab-2" class="beat-tab" role="tab" aria-selected="false" aria-controls="wt-panel-2" tabindex="-1" data-beat="2">
+                        <span class="beat-num">02</span>
+                        <span class="beat-label">Stage 1: Volumetric Ray March</span>
+                    </button>
+                    <button type="button" id="wt-tab-3" class="beat-tab" role="tab" aria-selected="false" aria-controls="wt-panel-3" tabindex="-1" data-beat="3">
+                        <span class="beat-num">03</span>
+                        <span class="beat-label">Stage 2: 3D Voxel Bridge</span>
+                    </button>
+                    <button type="button" id="wt-tab-4" class="beat-tab" role="tab" aria-selected="false" aria-controls="wt-panel-4" tabindex="-1" data-beat="4">
+                        <span class="beat-num">04</span>
+                        <span class="beat-label">Stage 3: Decoupled Splat LR</span>
+                    </button>
+                </div>
+
+                <!-- BEAT 01: Failure Mode (Bidirectionally synced with Live Lab #scene-tabs) -->
+                <div id="wt-panel-1" class="beat-panel" role="tabpanel" aria-labelledby="wt-tab-1">
+                    <div class="beat-banner">
+                        <div class="beat-question">
+                            <strong>Why do random 3D Gaussians fail in sparse 3D space?</strong>
+                            <span>Over 98% of <code>[0, 1]³</code> is empty air: splats spawned far from matter suffer vanishing spatial gradients or fake 2D silhouettes at wrong depths.</span>
+                        </div>
+                        <div class="wt-scene-bar" role="group" aria-label="Sync 3D Topology">
+                            <button type="button" class="wt-scene-btn active" data-wt-scene="saturn">Saturn</button>
+                            <button type="button" class="wt-scene-btn" data-wt-scene="helix">DNA Helix</button>
+                            <button type="button" class="wt-scene-btn" data-wt-scene="cage">Hollow Cage</button>
+                        </div>
+                    </div>
+
+                    <div class="wt-stage-svg-wrap">
+                        <svg class="wt-svg" viewBox="0 0 640 248" role="img" aria-label="Comparison of random 3D Gaussian initialization versus NeRF-seeded 3D initialization">
+                            <rect x="8" y="8" width="302" height="232" rx="14" fill="#131923" stroke="#263042" stroke-width="1" />
+                            <rect x="330" y="8" width="302" height="232" rx="14" fill="#131923" stroke="#185a56" stroke-width="1.4" />
+
+                            <text x="24" y="34" fill="#ff7a59" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">BLIND 3DGS (RANDOM)</text>
+                            <text id="wt-blind-db" x="294" y="34" text-anchor="end" fill="#ff9d85" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">20.37 dB</text>
+
+                            <text x="346" y="34" fill="#2dd4bf" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">GUIDED 3DGS (NERF)</text>
+                            <text id="wt-guided-db" x="616" y="34" text-anchor="end" fill="#7ef0e6" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">23.86 dB (+3.48)</text>
+
+                            <!-- Left Wireframe Cube -->
+                            <g stroke="#334155" stroke-width="1" fill="none">
+                                <rect x="82" y="68" width="132" height="118" />
+                                <polyline points="106,50 238,50 238,168 214,186" stroke-dasharray="3 3" />
+                                <line x1="82" y1="68" x2="106" y2="50" stroke-dasharray="3 3" />
+                                <line x1="214" y1="68" x2="238" y2="50" stroke-dasharray="3 3" />
+                            </g>
+                            <!-- Right Wireframe Cube -->
+                            <g stroke="#334155" stroke-width="1" fill="none">
+                                <rect x="404" y="68" width="132" height="118" />
+                                <polyline points="428,50 560,50 560,168 536,186" stroke-dasharray="3 3" />
+                                <line x1="404" y1="68" x2="428" y2="50" stroke-dasharray="3 3" />
+                                <line x1="536" y1="68" x2="560" y2="50" stroke-dasharray="3 3" />
+                            </g>
+
+                            <!-- Topology Group: SATURN -->
+                            <g id="wt-geom-saturn" class="wt-geom-group">
+                                <!-- Faint target reference on Blind side -->
+                                <ellipse cx="156" cy="122" rx="54" ry="17" transform="rotate(-18 156 122)" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 3" />
+                                <circle cx="156" cy="122" r="14" fill="#fbbf24" fill-opacity="0.26" stroke="#fbbf24" stroke-opacity="0.5" />
+                                <!-- Stranded & wrong-depth Blind splats -->
+                                <g class="wt-anim-drift">
+                                    <ellipse cx="96" cy="76" rx="13" ry="7" transform="rotate(28 96 76)" fill="#ff6b42" fill-opacity="0.22" stroke="#ff6b42" stroke-width="1.5" />
+                                    <ellipse cx="222" cy="168" rx="15" ry="7" transform="rotate(-32 222 168)" fill="#ff6b42" fill-opacity="0.22" stroke="#ff6b42" stroke-width="1.5" />
+                                    <ellipse cx="212" cy="74" rx="11" ry="8" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="2 2" />
+                                    <ellipse cx="106" cy="166" rx="14" ry="6" transform="rotate(14 106 166)" fill="#ff6b42" fill-opacity="0.20" stroke="#ff6b42" stroke-width="1.3" />
+                                </g>
+                                <ellipse cx="154" cy="124" rx="26" ry="14" transform="rotate(22 154 124)" fill="#fbbf24" fill-opacity="0.30" stroke="#ff6b42" stroke-width="1.4" />
+
+                                <!-- Guided locked Saturn splats -->
+                                <circle cx="478" cy="122" r="15" fill="#fbbf24" fill-opacity="0.48" stroke="#fbbf24" stroke-width="1.8" />
+                                <g class="wt-anim-pulse">
+                                    <ellipse cx="430" cy="136" rx="11" ry="6" transform="rotate(-18 430 136)" fill="#38bdf8" fill-opacity="0.36" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <ellipse cx="452" cy="130" rx="11" ry="6" transform="rotate(-18 452 130)" fill="#ff6b42" fill-opacity="0.36" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <ellipse cx="504" cy="114" rx="11" ry="6" transform="rotate(-18 504 114)" fill="#38bdf8" fill-opacity="0.36" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <ellipse cx="526" cy="107" rx="11" ry="6" transform="rotate(-18 526 107)" fill="#ff6b42" fill-opacity="0.36" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="426" cy="84" r="7.5" fill="#2dd4bf" fill-opacity="0.40" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="530" cy="158" r="7.5" fill="#c084fc" fill-opacity="0.40" stroke="#2dd4bf" stroke-width="1.6" />
+                                </g>
+                            </g>
+
+                            <!-- Topology Group: DNA HELIX -->
+                            <g id="wt-geom-helix" class="wt-geom-group" hidden>
+                                <path d="M124,72 C188,92 124,126 188,148 C156,162 128,170 136,178" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="3 3" />
+                                <path d="M188,72 C124,92 188,126 124,148 C156,162 184,170 176,178" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="3 3" />
+                                <g class="wt-anim-drift">
+                                    <ellipse cx="156" cy="118" rx="34" ry="15" transform="rotate(48 156 118)" fill="#ff6b42" fill-opacity="0.26" stroke="#ff6b42" stroke-width="1.5" />
+                                    <ellipse cx="156" cy="132" rx="30" ry="13" transform="rotate(-44 156 132)" fill="#38bdf8" fill-opacity="0.22" stroke="#ff6b42" stroke-width="1.5" />
+                                    <circle cx="98" cy="82" r="8" fill="#ff6b42" fill-opacity="0.20" stroke="#ff6b42" stroke-width="1.3" />
+                                    <circle cx="222" cy="162" r="9" fill="#38bdf8" fill-opacity="0.20" stroke="#ff6b42" stroke-width="1.3" />
+                                </g>
+
+                                <!-- Guided locked Double Helix -->
+                                <g class="wt-anim-pulse">
+                                    <circle cx="448" cy="76" r="7" fill="#ff6b42" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="96" r="7" fill="#ff6b42" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="508" cy="118" r="7" fill="#ff6b42" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="142" r="7" fill="#ff6b42" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="448" cy="164" r="7" fill="#ff6b42" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+
+                                    <circle cx="508" cy="76" r="7" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="106" r="7" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="448" cy="124" r="7" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="150" r="7" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="508" cy="168" r="7" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                </g>
+                            </g>
+
+                            <!-- Topology Group: HOLLOW CAGE -->
+                            <g id="wt-geom-cage" class="wt-geom-group" hidden>
+                                <rect x="112" y="84" width="88" height="80" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 3" />
+                                <!-- Interior trapped splat bloat -->
+                                <g class="wt-anim-drift">
+                                    <circle cx="156" cy="124" r="26" fill="#ff6b42" fill-opacity="0.28" stroke="#ff6b42" stroke-width="1.6" />
+                                    <ellipse cx="156" cy="124" rx="16" ry="24" fill="#fbbf24" fill-opacity="0.24" stroke="#ff6b42" stroke-width="1.4" />
+                                </g>
+                                <!-- Guided Hollow Shell -->
+                                <rect x="434" y="84" width="88" height="80" fill="none" stroke="#2dd4bf" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="3 3" />
+                                <g class="wt-anim-pulse">
+                                    <circle cx="434" cy="84" r="6.8" fill="#fbbf24" fill-opacity="0.52" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="522" cy="84" r="6.8" fill="#fbbf24" fill-opacity="0.52" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="434" cy="164" r="6.8" fill="#fbbf24" fill-opacity="0.52" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="522" cy="164" r="6.8" fill="#fbbf24" fill-opacity="0.52" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="80" r="6.2" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="478" cy="168" r="6.2" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="430" cy="124" r="6.2" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                    <circle cx="526" cy="124" r="6.2" fill="#38bdf8" fill-opacity="0.48" stroke="#2dd4bf" stroke-width="1.6" />
+                                </g>
+                            </g>
+
+                            <text id="wt-blind-note" x="159" y="218" text-anchor="middle" fill="#cbd5e1" font-size="11.5">Dead gradients strand splats in empty corners</text>
+                            <text id="wt-guided-note" x="481" y="218" text-anchor="middle" fill="#99f6e4" font-size="11.5">All N splats spawn on active ring, core &amp; moons</text>
+                        </svg>
+                    </div>
+
+                    <div class="beat-caption-bar">
+                        <span class="var-chip orange">∂L/∂μ → 0 in empty air</span>
+                        <span id="wt-scene-summary" class="beat-summary-text">Saturn Ring: random splats miss thin ring nodes and distant moons; volumetric seeding adds <strong>+3.48 dB</strong> in less wall-clock time.</span>
+                    </div>
+                </div>
+
+                <!-- BEAT 02: Stage 1 Volumetric Ray March -->
+                <div id="wt-panel-2" class="beat-panel" role="tabpanel" aria-labelledby="wt-tab-2" hidden>
+                    <div class="beat-banner">
+                        <div class="beat-question">
+                            <strong>How does a 42-step coordinate MLP carve 3D matter inside 98.5% empty sky?</strong>
+                            <span>Each camera ray marches <code>S = 14</code> depth points through Fourier features (<code>L = 4</code>), weighting foreground pixels by <code>1 + 6 · target_rgb</code> with <code>8×</code> optical extinction.</span>
+                        </div>
+                    </div>
+
+                    <div class="wt-stage-svg-wrap">
+                        <svg class="wt-svg" viewBox="0 0 640 248" role="img" aria-label="Volumetric ray marching with transmittance T_k, density sigma_k, and radiance c_k">
+                            <rect x="8" y="8" width="624" height="232" rx="14" fill="#131923" stroke="#263042" stroke-width="1" />
+
+                            <!-- Camera frustum -->
+                            <polygon points="34,116 58,104 58,144 34,132" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+                            <rect x="22" y="113" width="12" height="22" rx="3" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1.4" />
+                            <text x="40" y="166" text-anchor="middle" fill="#38bdf8" font-size="11" font-family="ui-monospace, Menlo, monospace">Camera r(t)</text>
+
+                            <!-- [0, 1]^3 Volume Slice -->
+                            <rect x="116" y="34" width="276" height="176" rx="10" fill="#0d1117" stroke="#334155" stroke-width="1.2" stroke-dasharray="4 3" />
+                            <text x="128" y="54" fill="#94a3b8" font-size="11" font-family="ui-monospace, Menlo, monospace">[0, 1]³ · S = 14 samples/ray</text>
+
+                            <!-- Dense 3D matter region -->
+                            <ellipse cx="262" cy="124" rx="52" ry="38" fill="#ff6b42" fill-opacity="0.18" stroke="#ff6b42" stroke-opacity="0.55" stroke-dasharray="3 3" />
+                            <ellipse cx="262" cy="124" rx="28" ry="20" fill="#fbbf24" fill-opacity="0.32" />
+
+                            <!-- Ray path -->
+                            <line x1="58" y1="124" x2="384" y2="124" stroke="#38bdf8" stroke-width="1.8" stroke-opacity="0.75" />
+
+                            <!-- 14 depth samples along ray -->
+                            <g>
+                                <circle cx="132" cy="124" r="3" fill="#38bdf8" fill-opacity="0.5" />
+                                <circle cx="150" cy="124" r="3" fill="#38bdf8" fill-opacity="0.5" />
+                                <circle cx="168" cy="124" r="3" fill="#38bdf8" fill-opacity="0.5" />
+                                <circle cx="186" cy="124" r="3.2" fill="#38bdf8" fill-opacity="0.65" />
+                                <circle cx="204" cy="124" r="3.6" fill="#38bdf8" fill-opacity="0.8" />
+                                <circle cx="222" cy="124" r="4.5" fill="#ff6b42" />
+                                <circle cx="240" cy="124" r="5.5" fill="#ff6b42" />
+                                <circle cx="258" cy="124" r="6.2" fill="#fbbf24" stroke="#ff6b42" stroke-width="1.6" />
+                                <circle cx="276" cy="124" r="5.6" fill="#fbbf24" stroke="#ff6b42" stroke-width="1.5" />
+                                <circle cx="294" cy="124" r="4.4" fill="#ff6b42" fill-opacity="0.85" />
+                                <circle cx="312" cy="124" r="3.2" fill="#64748b" />
+                                <circle cx="330" cy="124" r="2.8" fill="#475569" />
+                                <circle cx="348" cy="124" r="2.6" fill="#475569" />
+                                <circle cx="366" cy="124" r="2.6" fill="#475569" />
+                            </g>
+
+                            <!-- Animated marching wavefront pulse (GPU transform + opacity only) -->
+                            <circle class="wt-anim-ray" cx="132" cy="124" r="9" fill="none" stroke="#38bdf8" stroke-width="2" />
+
+                            <!-- Right telemetry curves: T_k (cyan), sigma_k (orange), c_k (amber) -->
+                            <rect x="412" y="34" width="204" height="176" rx="10" fill="#0d1117" stroke="#263042" stroke-width="1" />
+                            <text x="426" y="56" fill="#e2e8f0" font-size="11.5" font-weight="700">Ray Profiles Across Depth k</text>
+
+                            <!-- T_k curve -->
+                            <polyline points="426,78 476,78 504,96 534,126 598,128" fill="none" stroke="#38bdf8" stroke-width="2.2" />
+                            <text x="426" y="72" fill="#38bdf8" font-size="10.5" font-family="ui-monospace, Menlo, monospace">T_k transmittance (1 → 0)</text>
+
+                            <!-- sigma_k curve -->
+                            <polyline points="426,166 476,165 504,136 522,118 542,142 566,165 598,166" fill="none" stroke="#ff6b42" stroke-width="2.2" />
+                            <text x="426" y="182" fill="#ff6b42" font-size="10.5" font-family="ui-monospace, Menlo, monospace">σ_k density peak</text>
+
+                            <!-- c_k bar -->
+                            <rect x="496" y="192" width="56" height="8" rx="4" fill="#fbbf24" />
+                            <text x="426" y="199" fill="#fbbf24" font-size="10.5" font-family="ui-monospace, Menlo, monospace">c_k RGB</text>
+                        </svg>
+                    </div>
+
+                    <div class="beat-caption-bar">
+                        <code class="wt-formula">C(r) = ∑ <span class="wf-cyan">T_k</span> · (1 − exp(−<span class="wf-orange">σ_k</span>·Δt)) · <span class="wf-amber">c_k</span></code>
+                        <span class="beat-summary-text"><span class="wf-cyan">T_k</span> remaining ray visibility · <span class="wf-orange">σ_k</span> 3D volume density · <span class="wf-amber">c_k</span> emitted sample color.</span>
+                    </div>
+                </div>
+
+                <!-- BEAT 03: Stage 2 3D Voxel Bridge -->
+                <div id="wt-panel-3" class="beat-panel" role="tabpanel" aria-labelledby="wt-tab-3" hidden>
+                    <div class="beat-banner">
+                        <div class="beat-question">
+                            <strong>How do we extract N clean 3D Gaussian seeds without spawning black-sky occluders?</strong>
+                            <span>Query a <code>15³</code> lattice (<code>3,375</code> points via zero-autodiff <code>.valid()</code>), reject dark fringe air (<code>lum ≥ 0.12</code>), and space seeds by radiance-weighted 3D farthest-point distance.</span>
+                        </div>
+                    </div>
+
+                    <div class="wt-stage-svg-wrap">
+                        <svg class="wt-svg" viewBox="0 0 640 248" role="img" aria-label="15-cubed density lattice filtered by radiance salience into farthest-point 3D Gaussian seeds">
+                            <rect x="8" y="8" width="196" height="232" rx="14" fill="#131923" stroke="#263042" stroke-width="1" />
+                            <rect x="222" y="8" width="196" height="232" rx="14" fill="#131923" stroke="#263042" stroke-width="1" />
+                            <rect x="436" y="8" width="196" height="232" rx="14" fill="#131923" stroke="#185a56" stroke-width="1.4" />
+
+                            <text x="22" y="32" fill="#94a3b8" font-size="11.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">1. 15³ LATTICE QUERY</text>
+                            <text x="236" y="32" fill="#fbbf24" font-size="11.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">2. RADIANCE FILTER</text>
+                            <text x="450" y="32" fill="#2dd4bf" font-size="11.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">3. FARTHEST-POINT N</text>
+
+                            <!-- Panel 1: 15^3 raw lattice dots -->
+                            <g fill="#475569">
+                                <circle cx="48" cy="68" r="2.2" /><circle cx="76" cy="68" r="2.2" /><circle cx="104" cy="68" r="2.2" /><circle cx="132" cy="68" r="2.2" /><circle cx="160" cy="68" r="2.2" />
+                                <circle cx="48" cy="96" r="2.2" /><circle cx="76" cy="96" r="3.4" fill="#64748b" /><circle cx="104" cy="96" r="4.2" fill="#ff6b42" /><circle cx="132" cy="96" r="3.4" fill="#64748b" /><circle cx="160" cy="96" r="2.2" />
+                                <circle cx="48" cy="124" r="2.2" /><circle cx="76" cy="124" r="4.2" fill="#ff6b42" /><circle cx="104" cy="124" r="5.2" fill="#ff6b42" /><circle cx="132" cy="124" r="4.2" fill="#ff6b42" /><circle cx="160" cy="124" r="2.2" />
+                                <circle cx="48" cy="152" r="2.2" /><circle cx="76" cy="152" r="3.4" fill="#64748b" /><circle cx="104" cy="152" r="4.2" fill="#ff6b42" /><circle cx="132" cy="152" r="3.4" fill="#64748b" /><circle cx="160" cy="152" r="2.2" />
+                                <circle cx="48" cy="180" r="2.2" /><circle cx="76" cy="180" r="2.2" /><circle cx="104" cy="180" r="2.2" /><circle cx="132" cy="180" r="2.2" /><circle cx="160" cy="180" r="2.2" />
+                            </g>
+                            <text x="106" y="216" text-anchor="middle" fill="#cbd5e1" font-size="11">3,375 points in [0.12, 0.88]³</text>
+
+                            <!-- Panel 2: Reject dark fringe ghosts (lum < 0.12 crossed/faded) -->
+                            <g fill="#334155" fill-opacity="0.45">
+                                <circle cx="290" cy="96" r="3.4" /><circle cx="346" cy="96" r="3.4" />
+                                <circle cx="290" cy="152" r="3.4" /><circle cx="346" cy="152" r="3.4" />
+                            </g>
+                            <g>
+                                <circle cx="318" cy="96" r="5.2" fill="#fbbf24" />
+                                <circle cx="290" cy="124" r="5.2" fill="#38bdf8" />
+                                <circle cx="318" cy="124" r="6.8" fill="#fbbf24" stroke="#ff6b42" stroke-width="1.6" />
+                                <circle cx="346" cy="124" r="5.2" fill="#38bdf8" />
+                                <circle cx="318" cy="152" r="5.2" fill="#ff6b42" />
+                            </g>
+                            <text x="320" y="216" text-anchor="middle" fill="#fde68a" font-size="11">lum ≥ 0.12 drops dark floaters</text>
+
+                            <!-- Panel 3: Farthest-point N selected seeds -->
+                            <g stroke="#2dd4bf" stroke-width="1.3" stroke-dasharray="3 3">
+                                <line x1="534" y1="124" x2="496" y2="92" />
+                                <line x1="534" y1="124" x2="574" y2="96" />
+                                <line x1="534" y1="124" x2="492" y2="156" />
+                                <line x1="534" y1="124" x2="572" y2="154" />
+                            </g>
+                            <g class="wt-anim-pulse">
+                                <circle cx="534" cy="124" r="7.5" fill="#2dd4bf" stroke="#ffffff" stroke-width="1.6" />
+                                <circle cx="496" cy="92" r="6.2" fill="#2dd4bf" stroke="#ffffff" stroke-width="1.5" />
+                                <circle cx="574" cy="96" r="6.2" fill="#2dd4bf" stroke="#ffffff" stroke-width="1.5" />
+                                <circle cx="492" cy="156" r="6.2" fill="#2dd4bf" stroke="#ffffff" stroke-width="1.5" />
+                                <circle cx="572" cy="154" r="6.2" fill="#2dd4bf" stroke="#ffffff" stroke-width="1.5" />
+                            </g>
+                            <text x="534" y="216" text-anchor="middle" fill="#99f6e4" font-size="11">argmax d²_min · (0.35 + s)</text>
+                        </svg>
+                    </div>
+
+                    <div class="beat-caption-bar">
+                        <code class="wt-formula">s = <span class="wf-orange">α</span> · (0.15 + 0.85 · <span class="wf-amber">lum</span>)</code>
+                        <span class="beat-summary-text">Luminance floor <code>≥ 0.38</code> + semi-transparent init opacity <code>0.59</code> prevent opaque black shields on novel 360° views.</span>
+                    </div>
+                </div>
+
+                <!-- BEAT 04: Stage 3 Decoupled Splat LR -->
+                <div id="wt-panel-4" class="beat-panel" role="tabpanel" aria-labelledby="wt-tab-4" hidden>
+                    <div class="beat-banner">
+                        <div class="beat-question">
+                            <strong>Why does standard uniform Adam kick NeRF-seeded Gaussians off target surfaces on Step 1?</strong>
+                            <span>Adam normalizes first-step updates to <code>±lr</code>: a fast color LR (<code>0.072</code>) shifts 3D positions by <code>7.2%</code> of the unit cube unless spatial <code>means</code> are decoupled to <code>0.10×</code>.</span>
+                        </div>
+                    </div>
+
+                    <div class="wt-stage-svg-wrap">
+                        <svg class="wt-svg" viewBox="0 0 640 248" role="img" aria-label="Uniform Adam learning rate ejecting seeded splats versus Kerbl-style 0.1x decoupled position learning rate">
+                            <rect x="8" y="8" width="302" height="232" rx="14" fill="#131923" stroke="#263042" stroke-width="1" />
+                            <rect x="330" y="8" width="302" height="232" rx="14" fill="#131923" stroke="#185a56" stroke-width="1.4" />
+
+                            <text x="24" y="34" fill="#ff7a59" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">UNIFORM ADAM (μ = 1.0× LR)</text>
+                            <text x="346" y="34" fill="#2dd4bf" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, monospace">DECOUPLED ADAM (μ = 0.10× LR)</text>
+
+                            <!-- Left: True 3D ring surface + violent ±0.072 ejection arrows -->
+                            <ellipse cx="159" cy="126" rx="74" ry="26" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" />
+                            <circle cx="104" cy="109" r="4.5" fill="#94a3b8" />
+                            <circle cx="214" cy="143" r="4.5" fill="#94a3b8" />
+                            <line x1="104" y1="109" x2="66" y2="66" stroke="#ff6b42" stroke-width="2" />
+                            <line x1="214" y1="143" x2="256" y2="184" stroke="#ff6b42" stroke-width="2" />
+                            <g class="wt-anim-eject">
+                                <ellipse cx="66" cy="66" rx="13" ry="7" transform="rotate(-35 66 66)" fill="#ff6b42" fill-opacity="0.34" stroke="#ff6b42" stroke-width="1.7" />
+                                <ellipse cx="256" cy="184" rx="13" ry="7" transform="rotate(28 256 184)" fill="#ff6b42" fill-opacity="0.34" stroke="#ff6b42" stroke-width="1.7" />
+                            </g>
+                            <text x="159" y="216" text-anchor="middle" fill="#fca5a5" font-size="11.5">Step 1 jump ±0.072 ejects seeds off ring</text>
+
+                            <!-- Right: Locked 0.10x spatial refinement + fast color/scale fit -->
+                            <ellipse cx="481" cy="126" rx="74" ry="26" fill="none" stroke="#2dd4bf" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 3" />
+                            <g class="wt-anim-pulse">
+                                <ellipse cx="422" cy="111" rx="14" ry="6.5" transform="rotate(-16 422 111)" fill="#38bdf8" fill-opacity="0.42" stroke="#2dd4bf" stroke-width="1.8" />
+                                <ellipse cx="481" cy="100" rx="15" ry="6.5" fill="#fbbf24" fill-opacity="0.44" stroke="#2dd4bf" stroke-width="1.8" />
+                                <ellipse cx="540" cy="111" rx="14" ry="6.5" transform="rotate(16 540 111)" fill="#ff6b42" fill-opacity="0.42" stroke="#2dd4bf" stroke-width="1.8" />
+                                <ellipse cx="481" cy="152" rx="15" ry="6.5" fill="#38bdf8" fill-opacity="0.42" stroke="#2dd4bf" stroke-width="1.8" />
+                            </g>
+                            <!-- Compact LR multiplier bars inside right card -->
+                            <rect x="364" y="176" width="24" height="6" rx="3" fill="#2dd4bf" />
+                            <text x="394" y="182" fill="#99f6e4" font-size="10" font-family="ui-monospace, Menlo, monospace">μ 0.10×</text>
+                            <rect x="454" y="176" width="44" height="6" rx="3" fill="#38bdf8" />
+                            <text x="504" y="182" fill="#bae6fd" font-size="10" font-family="ui-monospace, Menlo, monospace">scale 0.30×</text>
+                            <rect x="364" y="190" width="96" height="6" rx="3" fill="#fbbf24" />
+                            <text x="466" y="196" fill="#fde68a" font-size="10" font-family="ui-monospace, Menlo, monospace">RGB &amp; opacity 1.00×</text>
+                            <text x="481" y="216" text-anchor="middle" fill="#99f6e4" font-size="11.5">GradientsParams::from_params preserves 3D seeds</text>
+                        </svg>
+                    </div>
+
+                    <div class="beat-caption-bar">
+                        <code class="wt-formula">C(p) = ∑ <span class="wf-amber">c_i</span> · <span class="wf-orange">α_i(p)</span> · ∏ (1 − <span class="wf-cyan">α_j(p)</span>)</code>
+                        <span class="beat-summary-text">Exponential decay (<code>0.072 → 0.010</code>) + dark-floater penalty <code>o · (1 − mean_rgb)⁴</code> keep novel views crisp.</span>
+                    </div>
+                </div>
             </div>
         </section>
 
