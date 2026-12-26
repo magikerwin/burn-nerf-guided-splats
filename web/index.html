@@ -40,11 +40,15 @@
                 <a class="brand-crumb" href="https://magikerwin.github.io/">KERWIN <span>/ BURN-3DGS</span></a>
             </div>
             <div class="top-nav">
-                <a class="nav-link" href="#architecture">Notes</a>
+                <div class="mode-switch" role="tablist" aria-label="Workspace View">
+                    <button type="button" id="tab-mode-lab" class="mode-btn active" role="tab" aria-selected="true" aria-controls="view-lab" tabindex="0" data-mode="lab">Lab</button>
+                    <button type="button" id="tab-mode-report" class="mode-btn" role="tab" aria-selected="false" aria-controls="view-report" tabindex="-1" data-mode="report">Report</button>
+                </div>
                 <a class="nav-link" href="https://github.com/magikerwin/burn-nerf-guided-splats" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             </div>
         </nav>
 
+        <div id="view-lab" class="view-panel" role="tabpanel" aria-labelledby="tab-mode-lab">
         <header class="studio-hero">
             <svg class="orbital-reticle" viewBox="0 0 400 400" aria-hidden="true">
                 <circle cx="200" cy="200" r="95" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 6" />
@@ -234,6 +238,13 @@
             <summary>03 · Telemetry Log &amp; Burn Backend Console</summary>
             <div id="systemLogsBox">[System] Initializing Burn WebAssembly runtime...</div>
         </details>
+        </div>
+
+        <article id="view-report" class="view-panel report-view" role="tabpanel" aria-labelledby="tab-mode-report" hidden>
+            <header class="report-shell-placeholder">
+                <p>Technical Report</p>
+            </header>
+        </article>
 
         <footer>
             <a href="https://magikerwin.github.io/">Kerwin Studio</a> · Built with <a href="https://burn.dev/" target="_blank" rel="noopener noreferrer">Burn</a> in Rust &amp; WebAssembly · <a href="https://github.com/magikerwin/burn-nerf-guided-splats" target="_blank" rel="noopener noreferrer">Source &amp; Benchmarks ↗</a>
