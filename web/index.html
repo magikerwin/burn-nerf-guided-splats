@@ -21,7 +21,7 @@
     <meta name="twitter:description" content="Real-time 3D Volumetric Ray-Marched NeRF seeding 3D Gaussian Splatting in pure Rust, Burn 0.21, and SIMD128 WebAssembly." />
     <meta name="twitter:image" content="https://magikerwin.github.io/burn-nerf-guided-splats/social_preview.png" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161B2E'/%3E%3Cline x1='5' y1='22.5' x2='27' y2='9.5' stroke='%23F8F5EE' stroke-opacity='.34' stroke-width='1.3' stroke-dasharray='2 2'/%3E%3Cellipse cx='16' cy='16' rx='11.5' ry='4.6' transform='rotate(-26 16 16)' fill='%2338BDF8' fill-opacity='.16' stroke='%2338BDF8' stroke-width='1.9'/%3E%3Cellipse cx='16' cy='16' rx='10.2' ry='4.3' transform='rotate(28 16 16)' fill='%23FF5A2C' fill-opacity='.18' stroke='%23F8F5EE' stroke-opacity='.88' stroke-width='1.7'/%3E%3Ccircle cx='16' cy='16' r='4.1' fill='%23FF5A2C'/%3E%3Ccircle cx='16' cy='16' r='1.55' fill='%23F8F5EE'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
 </head>
 
 <body>
@@ -567,9 +567,415 @@
         </div>
 
         <article id="view-report" class="view-panel report-view" role="tabpanel" aria-labelledby="tab-mode-report" hidden>
-            <header class="report-shell-placeholder">
-                <p>Technical Report</p>
+            <header class="report-header">
+                <div class="report-kicker-row">
+                    <span class="report-kicker">Technical Report · Differentiable 3D Vision in Rust &amp; WebAssembly</span>
+                    <button type="button" class="report-cta-btn" data-switch-mode="lab">Open Live 3D Lab →</button>
+                </div>
+                <h1 class="report-title">Why Random 3D Gaussians Stall in Sparse Space, and How a 42-Step Volumetric NeRF Fixes Initialization</h1>
+                <p class="report-lead">
+                    When over 98% of the unit cube <code>[0, 1]³</code> is empty air, randomly initialized 3D Gaussian Splatting wastes primitives on dead-gradient air pockets and wrong-depth 2D silhouette impostors. Carving a coarse volumetric radiance field first and seeding explicit 3D Gaussians onto active density voxels lifts unseen 360° PSNR by <strong>+2.44 to +5.96 dB</strong> while finishing faster.
+                </p>
+                <div class="report-meta-strip">
+                    <div class="report-meta-item">
+                        <span class="meta-label">Engine</span>
+                        <span class="meta-val">Rust + Burn 0.21 (<code>Autodiff&lt;Flex&gt;</code>)</span>
+                    </div>
+                    <div class="report-meta-item">
+                        <span class="meta-label">WASM Footprint</span>
+                        <span class="meta-val">~2.0 MB raw · ~500 KB gzipped (SIMD128)</span>
+                    </div>
+                    <div class="report-meta-item">
+                        <span class="meta-label">Benchmark Protocol</span>
+                        <span class="meta-val">N = 28 splats · 4 train + 4 unseen 360° views</span>
+                    </div>
+                    <div class="report-meta-item">
+                        <span class="meta-label">Verification</span>
+                        <span class="meta-val">15 Rust unit tests · CLI &amp; browser parity</span>
+                    </div>
+                </div>
             </header>
+
+            <!-- SECTION 01 + FIGURE 1: Failure-Mode-First 3-Topology Strip -->
+            <section class="report-section">
+                <div class="report-main">
+                    <span class="report-sec-kicker">01 · Failure Analysis</span>
+                    <h2>The Empty-Space Gradient Trap in Unguided 3DGS</h2>
+                    <p class="report-prose">
+                        Explicit 3D Gaussians only receive spatial gradients where their projected 2D footprint overlaps a pixel residual. In a sparse volume without SfM point clouds, primitives initialized in empty corners experience exponentially tiny footprints and stall permanently, while surviving primitives stretch across 2D camera silhouettes at the wrong 3D depth.
+                    </p>
+
+                    <figure class="report-figure">
+                        <div class="fig-head">
+                            <span class="fig-tag">Figure 1</span>
+                            <span class="fig-title">Three 3D Topologies Stress-Testing Random Initialization Inside [0, 1]³</span>
+                        </div>
+                        <div class="fig-topology-grid">
+                            <div class="topo-card">
+                                <div class="topo-head">
+                                    <strong>Saturn Ring</strong>
+                                    <span class="topo-gain">+3.48 dB</span>
+                                </div>
+                                <svg class="topo-svg" viewBox="0 0 240 120" role="img" aria-label="Saturn Ring failure schematic">
+                                    <rect x="2" y="2" width="236" height="116" rx="10" fill="#f4f0e6" stroke="#ded7c8" />
+                                    <ellipse cx="120" cy="60" rx="64" ry="20" transform="rotate(-16 120 60)" fill="none" stroke="#8c8881" stroke-width="1.3" stroke-dasharray="3 3" />
+                                    <circle cx="120" cy="60" r="14" fill="#d98a00" fill-opacity="0.32" stroke="#b86e00" stroke-width="1.5" />
+                                    <circle cx="52" cy="30" r="6" fill="#0b7a75" fill-opacity="0.35" stroke="#0b7a75" stroke-width="1.4" />
+                                    <circle cx="188" cy="90" r="6" fill="#0b7a75" fill-opacity="0.35" stroke="#0b7a75" stroke-width="1.4" />
+                                    <circle cx="28" cy="94" r="7" fill="none" stroke="#c83716" stroke-width="1.4" stroke-dasharray="2 2" />
+                                    <circle cx="206" cy="26" r="7" fill="none" stroke="#c83716" stroke-width="1.4" stroke-dasharray="2 2" />
+                                    <text x="120" y="109" text-anchor="middle" fill="#4c4d57" font-size="10.2">20.37 → 23.86 dB (6.93s → 6.73s)</text>
+                                </svg>
+                                <p class="topo-desc">Core + 8 tilted ring nodes + 2 moons. Random splats strand in outer corners and under-allocate thin ring segments.</p>
+                            </div>
+
+                            <div class="topo-card">
+                                <div class="topo-head">
+                                    <strong>3D DNA Helix</strong>
+                                    <span class="topo-gain">+5.96 dB</span>
+                                </div>
+                                <svg class="topo-svg" viewBox="0 0 240 120" role="img" aria-label="3D DNA Helix failure schematic">
+                                    <rect x="2" y="2" width="236" height="116" rx="10" fill="#f4f0e6" stroke="#ded7c8" />
+                                    <path d="M84,22 C156,40 84,72 156,92" fill="none" stroke="#0b7a75" stroke-width="2" />
+                                    <path d="M156,22 C84,40 156,72 84,92" fill="none" stroke="#1e4dd8" stroke-width="2" />
+                                    <ellipse cx="120" cy="57" rx="34" ry="13" transform="rotate(38 120 57)" fill="#c83716" fill-opacity="0.16" stroke="#c83716" stroke-width="1.4" stroke-dasharray="3 2" />
+                                    <text x="120" y="109" text-anchor="middle" fill="#4c4d57" font-size="10.2">17.23 → 23.19 dB (6.56s → 5.82s)</text>
+                                </svg>
+                                <p class="topo-desc">Two intertwined 7-node spirals (phase π). Overlapping 2D silhouettes cause unguided splats to bridge across empty space.</p>
+                            </div>
+
+                            <div class="topo-card">
+                                <div class="topo-head">
+                                    <strong>Hollow 3D Cage</strong>
+                                    <span class="topo-gain">+2.44 dB</span>
+                                </div>
+                                <svg class="topo-svg" viewBox="0 0 240 120" role="img" aria-label="Hollow 3D Cage failure schematic">
+                                    <rect x="2" y="2" width="236" height="116" rx="10" fill="#f4f0e6" stroke="#ded7c8" />
+                                    <rect x="78" y="22" width="84" height="68" fill="none" stroke="#0b7a75" stroke-width="1.6" />
+                                    <circle cx="78" cy="22" r="4" fill="#0b7a75" /><circle cx="162" cy="22" r="4" fill="#0b7a75" />
+                                    <circle cx="78" cy="90" r="4" fill="#0b7a75" /><circle cx="162" cy="90" r="4" fill="#0b7a75" />
+                                    <circle cx="120" cy="56" r="16" fill="#c83716" fill-opacity="0.18" stroke="#c83716" stroke-width="1.5" stroke-dasharray="3 2" />
+                                    <text x="120" y="109" text-anchor="middle" fill="#4c4d57" font-size="10.2">18.20 → 20.64 dB (6.47s → 5.72s)</text>
+                                </svg>
+                                <p class="topo-desc">8 cube corners + 6 face nodes around a 100% empty center. Random splats born inside the shell remain trapped behind outer walls.</p>
+                            </div>
+                        </div>
+                    </figure>
+                </div>
+
+                <aside class="report-sidenote" aria-label="Epipolar Ambiguity Note">
+                    <span class="sidenote-kicker">Margin Note · View Count K</span>
+                    <p>
+                        Training PSNR alone hides 3D depth collapse. Switching the live lab to <code>2 Views</code> reveals epipolar ambiguity: two cameras cannot disambiguate concave rings from planar impostors, whereas <code>K = 4</code> or <code>8</code> triangulates true 3D coordinates.
+                    </p>
+                </aside>
+            </section>
+
+            <!-- SECTION 02 + FIGURE 2: Calm Static 3-Stage Pipeline & Color-Matched Equations -->
+            <section class="report-section">
+                <div class="report-main">
+                    <span class="report-sec-kicker">02 · Hybrid Formulation</span>
+                    <h2>Coupling Volumetric Ray Marching to Depth-Sorted Splats</h2>
+                    <p class="report-prose">
+                        Unlike discrete Gaussians, a coordinate MLP queries every point along every camera ray simultaneously, giving empty space and dense matter non-zero gradients from Step 1. Both renderers share the same physical radiative transfer structure: ray transmittance <strong class="var-cyan">T_k</strong> attenuates across volumetric density or splat footprint <strong class="var-orange">σ_k, α_i</strong> to weight emitted radiance <strong class="var-amber">c_k, c_i</strong>.
+                    </p>
+
+                    <figure class="report-figure">
+                        <div class="fig-head">
+                            <span class="fig-tag">Figure 2</span>
+                            <span class="fig-title">Three-Stage Hybrid Pipeline and Shared Alpha-Compositing Formulation</span>
+                        </div>
+
+                        <div class="pipeline-strip">
+                            <div class="pipe-step">
+                                <span class="pipe-kicker">Stage 1 · Volumetric Discovery</span>
+                                <strong>VolumetricNerfModel</strong>
+                                <p>Marches <code>S = 14</code> samples/ray through <code>L = 4</code> Fourier octaves (<code>24 → 32 → 32 → 4</code> MLP) with <code>1 + 6 · target_rgb</code> foreground ray balancing.</p>
+                            </div>
+                            <div class="pipe-step bridge">
+                                <span class="pipe-kicker">Stage 2 · 3D Voxel Bridge</span>
+                                <strong>15³ Density Lattice</strong>
+                                <p>Evaluates <code>3,375</code> coordinates via zero-autodiff <code>.valid()</code>, filters <code>lum ≥ 0.12</code>, and selects <code>N</code> seeds via <code>argmax d²_min · (0.35 + s)</code>.</p>
+                            </div>
+                            <div class="pipe-step">
+                                <span class="pipe-kicker">Stage 3 · Explicit Refinement</span>
+                                <strong>GaussianModel (3DGS)</strong>
+                                <p>Projects anisotropic 3D Gaussians under <code>R_x(pitch)·R_y(yaw)</code>, sorts front-to-back, and steps 3D means at <code>0.10×</code> decoupled Adam LR.</p>
+                            </div>
+                        </div>
+
+                        <div class="eq-grid">
+                            <div class="report-eq-card">
+                                <span class="eq-kicker">1. Volumetric Ray Marching</span>
+                                <pre class="eq-code">C(r) = ∑_k <span class="var-cyan">T_k</span> · (1 − exp(−<span class="var-orange">σ_k</span>·Δt)) · <span class="var-amber">c_k</span>
+<span class="var-cyan">T_k</span>  = exp(−∑_{j&lt;k} <span class="var-orange">σ_j</span>·Δt)</pre>
+                                <p class="eq-key"><span class="var-cyan">T_k</span> ray transmittance before sample k · <span class="var-orange">σ_k</span> volume extinction · <span class="var-amber">c_k</span> sample RGB.</p>
+                            </div>
+
+                            <div class="report-eq-card">
+                                <span class="eq-kicker">2. Depth-Sorted 3D Gaussian Alpha-Compositing</span>
+                                <pre class="eq-code">C(p)   = ∑_i <span class="var-amber">c_i</span> · <span class="var-orange">α_i(p)</span> · ∏_{j&lt;i} (1 − <span class="var-cyan">α_j(p)</span>)
+<span class="var-orange">α_i(p)</span> = o_i · exp(−½ (p−μ'_i)ᵀ Σ_i⁻¹ (p−μ'_i))</pre>
+                                <p class="eq-key"><span class="var-amber">c_i</span> splat color · <span class="var-orange">α_i(p)</span> 2D Mahalanobis footprint · <span class="var-cyan">∏(1−α_j)</span> front-to-back visibility.</p>
+                            </div>
+                        </div>
+                    </figure>
+                </div>
+
+                <aside class="report-sidenote" aria-label="Triangular Matmul Note">
+                    <span class="sidenote-kicker">Margin Note · Fused Prefix Sums</span>
+                    <p>
+                        Sequential ray loops bottleneck CPU/WASM autodiff. Both cumulative extinction <code>∑_{j &lt; k} σ_j Δt</code> and log-transmittance across depth-sorted splats execute as fused triangular <code>matmul</code> operators inside Burn.
+                    </p>
+                </aside>
+            </section>
+
+            <!-- SECTION 03 + FIGURE 3: Pareto PSNR-vs-Time Plot + Spectral Bias L=0 vs L=8 + Verified Table -->
+            <section class="report-section">
+                <div class="report-main">
+                    <span class="report-sec-kicker">03 · Empirical Evaluation</span>
+                    <h2>Pareto Quality-vs-Runtime Gains and Fourier Spectral Bias</h2>
+                    <p class="report-prose">
+                        Under an equal step and primitive budget (<code>N = 28</code> 3D Gaussians, 4 calibrated training views, evaluated on 4 held-out 360° novel views), spending the first 45 steps on coarse volumetric ray marching shifts every topology strictly into the upper-left Pareto region: higher novel-view PSNR in shorter wall-clock time.
+                    </p>
+
+                    <figure class="report-figure">
+                        <div class="fig-head">
+                            <span class="fig-tag">Figure 3</span>
+                            <span class="fig-title">Unseen 360° PSNR vs. Wall-Clock Runtime and Fourier Positional Encoding Ablation</span>
+                        </div>
+
+                        <div class="pareto-and-pe-grid">
+                            <div class="pareto-box">
+                                <svg class="pareto-svg" viewBox="0 0 600 272" role="img" aria-label="2D Pareto plot of novel 360-degree PSNR versus wall-clock runtime">
+                                    <defs>
+                                        <marker id="pareto-arrow" viewBox="0 0 8 8" refX="6.8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                                            <path d="M1,1.2 L6.8,4 L1,6.8" fill="none" stroke="#0b7a75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </marker>
+                                    </defs>
+
+                                    <rect x="0" y="0" width="600" height="272" rx="12" fill="#ffffff" />
+                                    <!-- Subtle Pareto upper-left target zone -->
+                                    <rect x="76" y="38" width="220" height="112" rx="6" fill="#0b7a75" fill-opacity="0.055" />
+                                    <text x="86" y="55" fill="#0b7a75" font-size="10.5" font-weight="700">↖ Faster &amp; Higher 360° PSNR</text>
+
+                                    <!-- Horizontal PSNR gridlines (17, 19, 21, 23, 25 dB) -->
+                                    <g stroke="#e6e2d8" stroke-width="1">
+                                        <line x1="76" y1="217.2" x2="556" y2="217.2" />
+                                        <line x1="76" y1="173.9" x2="556" y2="173.9" />
+                                        <line x1="76" y1="130.6" x2="556" y2="130.6" />
+                                        <line x1="76" y1="87.3" x2="556" y2="87.3" />
+                                        <line x1="76" y1="44.0" x2="556" y2="44.0" />
+                                    </g>
+                                    <!-- Vertical time gridlines (5.5s, 6.0s, 6.5s, 7.0s) -->
+                                    <g stroke="#ece8df" stroke-width="1">
+                                        <line x1="76" y1="38" x2="76" y2="228" stroke="#c8c2b4" />
+                                        <line x1="226" y1="38" x2="226" y2="228" />
+                                        <line x1="376" y1="38" x2="376" y2="228" />
+                                        <line x1="526" y1="38" x2="526" y2="228" />
+                                    </g>
+                                    <line x1="76" y1="228" x2="556" y2="228" stroke="#c8c2b4" stroke-width="1.1" />
+
+                                    <!-- Y-axis labels -->
+                                    <g fill="#5e5d66" font-size="10.5" text-anchor="end">
+                                        <text x="68" y="221">17 dB</text>
+                                        <text x="68" y="178">19 dB</text>
+                                        <text x="68" y="134">21 dB</text>
+                                        <text x="68" y="91">23 dB</text>
+                                        <text x="68" y="48">25 dB</text>
+                                    </g>
+                                    <!-- X-axis labels -->
+                                    <g fill="#5e5d66" font-size="10.5" text-anchor="middle">
+                                        <text x="76" y="245">5.5 s</text>
+                                        <text x="226" y="245">6.0 s</text>
+                                        <text x="376" y="245">6.5 s</text>
+                                        <text x="526" y="245">7.0 s</text>
+                                        <text x="316" y="263" font-weight="600" fill="#4c4d57">Wall-Clock Runtime (seconds, left is faster)</text>
+                                    </g>
+
+                                    <!-- Saturn trajectory: (6.93s, 20.37dB) -> (6.73s, 23.86dB) -->
+                                    <line x1="505" y1="144.2" x2="449" y2="73.5" stroke="#0b7a75" stroke-width="2.1" marker-end="url(#pareto-arrow)" />
+                                    <circle cx="505" cy="144.2" r="5" fill="#8b929e" />
+                                    <circle cx="445" cy="68.7" r="6" fill="#0b7a75" />
+                                    <text x="500" y="161" text-anchor="end" fill="#5e5d66" font-size="10.5" class="svg-halo">Saturn Blind (20.37)</text>
+                                    <text x="445" y="56" text-anchor="middle" fill="#14151a" font-size="11" font-weight="700" class="svg-halo">Saturn Guided · 23.86 dB (+3.48)</text>
+
+                                    <!-- DNA Helix trajectory: (6.56s, 17.23dB) -> (5.82s, 23.19dB) -->
+                                    <line x1="394" y1="212.2" x2="179" y2="87.2" stroke="#0b7a75" stroke-width="2.2" marker-end="url(#pareto-arrow)" />
+                                    <circle cx="394" cy="212.2" r="5" fill="#8b929e" />
+                                    <circle cx="172" cy="83.2" r="6" fill="#0b7a75" />
+                                    <text x="404" y="216" fill="#5e5d66" font-size="10.5" class="svg-halo">DNA Helix Blind (17.23)</text>
+                                    <text x="176" y="72" fill="#14151a" font-size="11" font-weight="700" class="svg-halo">DNA Helix Guided · 23.19 dB (+5.96)</text>
+
+                                    <!-- Hollow Cage trajectory: (6.47s, 18.20dB) -> (5.72s, 20.64dB) -->
+                                    <line x1="367" y1="191.2" x2="150" y2="140.2" stroke="#0b7a75" stroke-width="2.1" marker-end="url(#pareto-arrow)" />
+                                    <circle cx="367" cy="191.2" r="5" fill="#8b929e" />
+                                    <circle cx="142" cy="138.4" r="6" fill="#0b7a75" />
+                                    <text x="358" y="191" text-anchor="end" fill="#5e5d66" font-size="10.5" class="svg-halo">Cage Blind (18.20)</text>
+                                    <text x="142" y="126" fill="#14151a" font-size="11" font-weight="700" class="svg-halo">Cage Guided · 20.64 dB (+2.44)</text>
+                                </svg>
+                            </div>
+
+                            <div class="pe-ablation-card">
+                                <span class="pipe-kicker">Spectral Bias Ablation · 120 Adam Steps</span>
+                                <strong>Why NeRF Needs Fourier Positional Encoding</strong>
+                                <svg class="pe-svg" viewBox="0 0 260 116" role="img" aria-label="Fourier positional encoding L=0 blurry wash versus L=8 crisp checkerboard">
+                                    <!-- L=0 blurry wash -->
+                                    <defs>
+                                        <linearGradient id="pe-blur-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#c9c4b8" />
+                                            <stop offset="50%" stop-color="#7c7b82" />
+                                            <stop offset="100%" stop-color="#b8b2a6" />
+                                        </linearGradient>
+                                    </defs>
+                                    <rect x="6" y="8" width="112" height="76" rx="8" fill="url(#pe-blur-grad)" stroke="#c8c2b4" />
+                                    <text x="62" y="99" text-anchor="middle" fill="#5e5d66" font-size="10.2" font-weight="600">L = 0 · 16.66 dB</text>
+                                    <text x="62" y="112" text-anchor="middle" fill="#5e5d66" font-size="9.5">MSE 0.02158 (blur)</text>
+
+                                    <!-- L=8 crisp checkerboard -->
+                                    <g transform="translate(142, 8)">
+                                        <rect x="0" y="0" width="112" height="76" rx="8" fill="#fdfbf6" stroke="#0b7a75" stroke-width="1.4" />
+                                        <rect x="8" y="8" width="24" height="15" fill="#14151a" />
+                                        <rect x="56" y="8" width="24" height="15" fill="#14151a" />
+                                        <rect x="32" y="23" width="24" height="15" fill="#14151a" />
+                                        <rect x="80" y="23" width="24" height="15" fill="#14151a" />
+                                        <rect x="8" y="38" width="24" height="15" fill="#14151a" />
+                                        <rect x="56" y="38" width="24" height="15" fill="#14151a" />
+                                        <rect x="32" y="53" width="24" height="15" fill="#14151a" />
+                                        <rect x="80" y="53" width="24" height="15" fill="#14151a" />
+                                    </g>
+                                    <text x="198" y="99" text-anchor="middle" fill="#0b7a75" font-size="10.2" font-weight="700">L = 8 · 31.64 dB (+14.98)</text>
+                                    <text x="198" y="112" text-anchor="middle" fill="#4c4d57" font-size="9.5">MSE 0.00069 (sin/cos 2^k π)</text>
+                                </svg>
+                                <p class="topo-desc">ReLU MLPs on raw <code>(x, y, z)</code> underfit sharp edges. Mapping coordinates to <code>sin/cos(2^k π x)</code> unlocks high-frequency boundaries.</p>
+                            </div>
+                        </div>
+
+                        <div class="report-table-wrap">
+                            <table class="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>3D Topology</th>
+                                        <th>Blind 3DGS (360° PSNR)</th>
+                                        <th>Guided 3DGS (Ours)</th>
+                                        <th>Fair 3D Gain</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Saturn Ring</strong> <span>(core + tilted ring + moons)</span></td>
+                                        <td><code>20.37 dB</code> (<code>6.93 s</code>)</td>
+                                        <td><strong><code>23.86 dB</code> (<code>6.73 s</code>)</strong></td>
+                                        <td class="gain-cell">+3.48 dB (faster)</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>3D DNA Helix</strong> <span>(intertwined double spiral)</span></td>
+                                        <td><code>17.23 dB</code> (<code>6.56 s</code>)</td>
+                                        <td><strong><code>23.19 dB</code> (<code>5.82 s</code>)</strong></td>
+                                        <td class="gain-cell">+5.96 dB (faster)</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Hollow 3D Cage</strong> <span>(empty center + outer frame)</span></td>
+                                        <td><code>18.20 dB</code> (<code>6.47 s</code>)</td>
+                                        <td><strong><code>20.64 dB</code> (<code>5.72 s</code>)</strong></td>
+                                        <td class="gain-cell">+2.44 dB (faster)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </figure>
+                </div>
+
+                <aside class="report-sidenote" aria-label="Reproducible CLI Benchmarks">
+                    <span class="sidenote-kicker">Margin Note · Reproduce in 1 Line</span>
+                    <p>
+                        Verify both the 3-topology 3D benchmark and the spectral-bias ablation natively on <code>Autodiff&lt;Flex&gt;</code> CPU:
+                    </p>
+                    <code class="sidenote-cmd">cargo run --release --example 03_hybrid_benchmark</code>
+                    <code class="sidenote-cmd">cargo run --release --example 02_spectral_bias</code>
+                </aside>
+            </section>
+
+            <!-- SECTION 04: 4 Engineering Finding Cards with Inline SVG Micro-Diagrams -->
+            <section class="report-section">
+                <div class="report-main">
+                    <span class="report-sec-kicker">04 · Engineering Findings</span>
+                    <h2>Four Systems Lessons From Math to Mobile WebAssembly</h2>
+                    <p class="report-prose">
+                        Translating hybrid volumetric-to-splat training into a client-side Rust + WebAssembly engine surfaced four non-obvious failure modes across optimizer dynamics, ray sampling, black-background occlusion, and single-threaded browser execution.
+                    </p>
+
+                    <div class="findings-grid">
+                        <article class="finding-card">
+                            <span class="finding-kicker">Parameter-Group Optimization</span>
+                            <h3>0.10× Decoupled Position Learning Rate</h3>
+                            <svg class="finding-svg" viewBox="0 0 260 66" role="img" aria-label="Learning rate ratio micro-diagram">
+                                <rect x="2" y="2" width="256" height="62" rx="8" fill="#f4f0e6" stroke="#ded7c8" />
+                                <text x="14" y="21" fill="#4c4d57" font-size="9.5" font-family="ui-monospace, Menlo, monospace">means (0.10×)</text>
+                                <rect x="110" y="13" width="16" height="8" rx="4" fill="#0b7a75" />
+                                <text x="14" y="37" fill="#4c4d57" font-size="9.5" font-family="ui-monospace, Menlo, monospace">scales (0.30×)</text>
+                                <rect x="110" y="29" width="44" height="8" rx="4" fill="#1e4dd8" />
+                                <text x="14" y="53" fill="#4c4d57" font-size="9.5" font-family="ui-monospace, Menlo, monospace">RGB/o (1.00×)</text>
+                                <rect x="110" y="45" width="134" height="8" rx="4" fill="#c83716" />
+                            </svg>
+                            <p>Adam normalizes Step-1 updates to <code>±lr</code>. Stepping <code>means</code> at <code>0.10×</code> via Burn's <code>GradientsParams::from_params</code> keeps seeded Gaussians anchored on 3D surfaces while appearance converges rapidly.</p>
+                        </article>
+
+                        <article class="finding-card">
+                            <span class="finding-kicker">Sparse Volume Supervision</span>
+                            <h3>Foreground-Balanced Ray Extinction</h3>
+                            <svg class="finding-svg" viewBox="0 0 260 66" role="img" aria-label="Foreground ray weighting micro-diagram">
+                                <rect x="2" y="2" width="256" height="62" rx="8" fill="#f4f0e6" stroke="#ded7c8" />
+                                <line x1="16" y1="22" x2="178" y2="22" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="3 3" />
+                                <text x="186" y="25" fill="#5e5d66" font-size="9.5" font-family="ui-monospace, Menlo, monospace">sky 1.0×</text>
+                                <line x1="16" y1="44" x2="178" y2="44" stroke="#c83716" stroke-width="2.8" />
+                                <circle cx="116" cy="44" r="6.5" fill="#d98a00" stroke="#c83716" stroke-width="1.4" />
+                                <text x="186" y="47" fill="#c83716" font-size="9.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">hit up to 7×</text>
+                            </svg>
+                            <p>Unweighted MSE lets 98.5% empty sky drown out thin structures during short warmups. Weighting pixel rays by <code>1 + 6 · target_rgb</code> with <code>8×</code> unit-cube extinction carves sharp density peaks in 42 steps.</p>
+                        </article>
+
+                        <article class="finding-card">
+                            <span class="finding-kicker">Black-Sky Degeneracy</span>
+                            <h3>Radiance-Filtered Seeding &amp; Anti-Floater Decay</h3>
+                            <svg class="finding-svg" viewBox="0 0 260 66" role="img" aria-label="Dark floater rejection micro-diagram">
+                                <rect x="2" y="2" width="256" height="62" rx="8" fill="#f4f0e6" stroke="#ded7c8" />
+                                <circle cx="46" cy="33" r="14" fill="#14151a" fill-opacity="0.78" stroke="#c83716" stroke-width="1.5" stroke-dasharray="2 2" />
+                                <line x1="35" y1="22" x2="57" y2="44" stroke="#c83716" stroke-width="1.8" />
+                                <text x="70" y="30" fill="#c83716" font-size="9.5" font-weight="700">lum &lt; 0.12 dropped</text>
+                                <text x="70" y="44" fill="#4c4d57" font-size="9.5">o · (1 − mean_rgb)⁴ penalty</text>
+                                <circle cx="226" cy="33" r="13" fill="#0b7a75" fill-opacity="0.28" stroke="#0b7a75" stroke-width="1.7" />
+                            </svg>
+                            <p>On black backgrounds, dark outer-fringe voxels have <code>∂L/∂opacity ∝ rgb → 0</code>, turning into immortal black shields. Radiance-weighted seeding, a <code>≥ 0.38</code> brightness floor, and dark-occluder regularization eliminate them.</p>
+                        </article>
+
+                        <article class="finding-card">
+                            <span class="finding-kicker">Browser SIMD128 Execution</span>
+                            <h3>4×–7× Faster Mobile WebAssembly Loop</h3>
+                            <svg class="finding-svg" viewBox="0 0 260 66" role="img" aria-label="Mobile WASM speedup pipeline micro-diagram">
+                                <rect x="2" y="2" width="256" height="62" rx="8" fill="#f4f0e6" stroke="#ded7c8" />
+                                <rect x="12" y="18" width="68" height="30" rx="6" fill="#fdfbf6" stroke="#c8c2b4" />
+                                <text x="46" y="37" text-anchor="middle" fill="#14151a" font-size="9.5" font-weight="700">36×36 Grad</text>
+                                <line x1="82" y1="33" x2="96" y2="33" stroke="#4c4d57" stroke-width="1.3" />
+                                <rect x="98" y="18" width="72" height="30" rx="6" fill="#fdfbf6" stroke="#0b7a75" />
+                                <text x="134" y="37" text-anchor="middle" fill="#0b7a75" font-size="9.5" font-weight="700">.valid() 44²</text>
+                                <line x1="172" y1="33" x2="186" y2="33" stroke="#4c4d57" stroke-width="1.3" />
+                                <rect x="188" y="18" width="58" height="30" rx="6" fill="#14151a" />
+                                <text x="217" y="37" text-anchor="middle" fill="#fdfbf6" font-size="9.5" font-weight="700">SIMD128</text>
+                            </svg>
+                            <p>Combining 4-view camera batching, smooth bilinear <code>36×36</code> loss grids, zero-autodiff <code>.valid()</code> display rendering, and <code>+simd128</code> on <code>Autodiff&lt;Flex&gt;</code> runs smoothly on mobile phones without 30 MB WebGPU shader bundles.</p>
+                        </article>
+                    </div>
+                </div>
+
+                <aside class="report-sidenote" aria-label="Target-Split Cargo Build">
+                    <span class="sidenote-kicker">Margin Note · Target-Split Crate</span>
+                    <p>
+                        <code>Cargo.toml</code> splits targets cleanly: native CLI builds include <code>burn-wgpu</code> (<code>--gpu</code>), while <code>wasm32</code> compiles pure <code>Autodiff&lt;Flex&gt;</code> with <code>+simd128</code> to avoid mobile WebGPU compute stalls.
+                    </p>
+                    <button type="button" class="report-cta-btn full" data-switch-mode="lab">Test in Live 3D Lab →</button>
+                </aside>
+            </section>
         </article>
 
         <footer>
@@ -577,7 +983,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=13"></script>
+    <script type="module" src="index.js?v=14"></script>
 </body>
 
 </html>
