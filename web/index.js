@@ -1,7 +1,18 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=14';
+} from './pkg/burn_nerf_guided_splats.js?v=15';
+import {
+    UI_COPY,
+    applyStaticTranslations,
+    detectInitialLang,
+    persistLang
+} from './i18n.js?v=15';
+
+let currentLang = detectInitialLang();
+function tCopy() {
+    return UI_COPY[currentLang === 'zh-TW' ? 'zh-TW' : 'en'];
+}
 
 const W = 44, H = 44, NW = 28, NH = 28, OV = 176, WARMUP = 42, TARGET_STEPS = 160;
 
@@ -162,35 +173,11 @@ function setActiveMode(nextMode, { updateUrl = true, scrollTarget = null, focusT
     }
 }
 
-const WT_SCENE_META = {
-    saturn: {
-        blindDb: '20.37 dB',
-        guidedDb: '23.86 dB (+3.48)',
-        blindNote: 'Dead gradients strand splats in empty corners',
-        guidedNote: 'All N splats spawn on active ring, core & moons',
-        summaryHtml: 'Saturn Ring: random splats miss thin ring nodes and distant moons; volumetric seeding adds <strong>+3.48 dB</strong> in less wall-clock time.'
-    },
-    helix: {
-        blindDb: '17.23 dB',
-        guidedDb: '23.19 dB (+5.96)',
-        blindNote: 'Stretched 2D impostors smear across both spirals',
-        guidedNote: 'Farthest-point voxels separate both 3D strands',
-        summaryHtml: '3D DNA Helix: overlapping 2D silhouettes trap random splats between spirals; volumetric seeding adds <strong>+5.96 dB</strong> and cuts runtime by 11%.'
-    },
-    cage: {
-        blindDb: '18.20 dB',
-        guidedDb: '20.64 dB (+2.44)',
-        blindNote: 'Splats spawned inside hollow core get trapped',
-        guidedNote: 'Ray carving clears hollow interior & seeds outer frame',
-        summaryHtml: 'Hollow 3D Cage: random splats trapped inside the 100% empty interior blur novel views; volumetric seeding adds <strong>+2.44 dB</strong> and cuts runtime by 12%.'
-    }
-};
-
 let activeBeat = 1;
 let walkthroughPaused = syncReducedMotionClass();
 
 function updateWalkthroughSceneUi(key) {
-    const meta = WT_SCENE_META[key] || WT_SCENE_META.saturn;
+    const meta = tCopy().wtSceneMeta[key] || tCopy().wtSceneMeta.saturn;
     document.querySelectorAll('.wt-scene-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.wtScene === key);
     });
@@ -234,8 +221,46 @@ function setWalkthroughMotionPaused(paused) {
     if (card) card.classList.toggle('is-motion-paused', walkthroughPaused);
     if (btn) {
         btn.setAttribute('aria-pressed', String(walkthroughPaused));
-        btn.textContent = walkthroughPaused ? '▶ Play Motion' : '⏸ Pause Motion';
+        btn.textContent = walkthroughPaused ? tCopy().motionPlay : tCopy().motionPause;
     }
+}
+
+function syncDynamicCopy() {
+    const c = tCopy();
+    if (btnReset) btnReset.textContent = c.btnReset;
+    if (btnRace) {
+        if (!wasmReady) {
+            btnRace.textContent = c.btnLoading;
+        } else if (isRacing) {
+            btnRace.textContent = c.btnPause;
+        } else if (step >= maxSteps) {
+            btnRace.textContent = c.btnMore;
+        } else if (step > 0) {
+            btnRace.textContent = c.btnResume;
+        } else {
+            btnRace.textContent = c.btnStart;
+        }
+    }
+    if (backendPill) {
+        if (wasmReady) backendPill.textContent = c.backendReady;
+        else if (backendPill.textContent.includes('FAIL') || backendPill.textContent.includes('失敗')) backendPill.textContent = c.backendFailed;
+        else backendPill.textContent = c.backendLoading;
+    }
+    const capEl = document.getElementById('caption-gt');
+    if (capEl) capEl.textContent = c.sceneCaptions[sceneKey] || SCENES[sceneKey].caption;
+    const scoreGuidedEl = document.getElementById('score-guided');
+    if (scoreGuidedEl && !seeded) scoreGuidedEl.textContent = c.scoreWait;
+    const statusNerfEl = document.getElementById('status-nerf');
+    if (statusNerfEl && seeded) statusNerfEl.textContent = c.nerfSeeded;
+    setWalkthroughMotionPaused(walkthroughPaused);
+    updateWalkthroughSceneUi(sceneKey);
+}
+
+function applyLang(nextLang, { persist = true } = {}) {
+    currentLang = nextLang === 'zh-TW' ? 'zh-TW' : 'en';
+    if (persist) persistLang(currentLang);
+    applyStaticTranslations(currentLang);
+    syncDynamicCopy();
 }
 
 function syncModeFromLocation() {
@@ -440,10 +465,10 @@ async function resetSession(autoStartAfter = false) {
     stepPill.textContent = `STEP 0 / ${maxSteps}`;
     document.getElementById('pill-gt').textContent = `K=${numViews} · 3D`;
     const capEl = document.getElementById('caption-gt');
-    if (capEl) capEl.textContent = SCENES[sceneKey].caption;
+    if (capEl) capEl.textContent = tCopy().sceneCaptions[sceneKey] || SCENES[sceneKey].caption;
     document.getElementById('status-nerf').textContent = `0/${WARMUP}`;
     document.getElementById('score-blind').textContent = '-- dB';
-    document.getElementById('score-guided').textContent = 'Wait';
+    document.getElementById('score-guided').textContent = tCopy().scoreWait;
     setBarInstant('bar-nerf', 0);
     setBarInstant('bar-blind', 0);
     setBarInstant('bar-guided', 0);
@@ -478,11 +503,11 @@ async function resetSession(autoStartAfter = false) {
 
     if (autoStartAfter) {
         isRacing = true;
-        btnRace.textContent = '⏸ Pause 3D Race';
+        btnRace.textContent = tCopy().btnPause;
         btnRace.classList.add('running');
         requestAnimationFrame(raceLoop);
     } else {
-        btnRace.textContent = '▶ Start Fair 3D Race';
+        btnRace.textContent = tCopy().btnStart;
         btnRace.classList.remove('running');
     }
 }
@@ -511,7 +536,7 @@ async function raceLoop() {
                 const voxels = await activeSession.seed_from_3d_vol_nerf();
                 if (myEpoch !== runEpoch) return;
                 seeded = true;
-                document.getElementById('status-nerf').textContent = '✓ σ Seeded';
+                document.getElementById('status-nerf').textContent = tCopy().nerfSeeded;
                 logLine(`Step ${step}: Extracted ${(voxels.length / 7) | 0} 3D voxels & seeded N=${numSplats} Gaussians.`);
             }
         } else {
@@ -528,7 +553,7 @@ async function raceLoop() {
 
         if (step >= maxSteps) {
             isRacing = false;
-            btnRace.textContent = '▶ +80 More Steps';
+            btnRace.textContent = tCopy().btnMore;
             btnRace.classList.remove('running');
             logLine(`Step ${step}: Fair 3D race complete — Blind ${document.getElementById('score-blind').textContent} vs Guided ${document.getElementById('score-guided').textContent}.`);
         }
@@ -537,7 +562,7 @@ async function raceLoop() {
             console.error('[RaceLoop Error]', err);
             logLine(`Error: ${err}`);
             isRacing = false;
-            btnRace.textContent = '▶ Resume 3D Race';
+            btnRace.textContent = tCopy().btnResume;
             btnRace.classList.remove('running');
         }
     } finally {
@@ -552,6 +577,14 @@ async function raceLoop() {
 }
 
 async function main() {
+    applyLang(currentLang, { persist: false });
+    const langBtn = document.getElementById('lang-toggle-btn');
+    if (langBtn) {
+        langBtn.addEventListener('click', () => {
+            applyLang(currentLang === 'en' ? 'zh-TW' : 'en', { persist: true });
+        });
+    }
+
     syncModeFromLocation();
     window.addEventListener('hashchange', syncModeFromLocation);
     window.addEventListener('popstate', syncModeFromLocation);
@@ -705,16 +738,16 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=14' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=15' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;
-        backendPill.textContent = '⚡ BURN SIMD128 READY';
+        backendPill.textContent = tCopy().backendReady;
         logLine('Burn Flex SIMD128 WebAssembly engine initialized.');
         await resetSession(pendingStartClick);
     } catch (err) {
         console.error('[WASM Init Error]', err);
-        backendPill.textContent = '⚠️ WASM LOAD FAILED';
+        backendPill.textContent = tCopy().backendFailed;
         logLine(`WASM initialization error: ${err}`);
     }
 }
