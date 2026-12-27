@@ -1,13 +1,13 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=17';
+} from './pkg/burn_nerf_guided_splats.js?v=18';
 import {
     UI_COPY,
     applyStaticTranslations,
     detectInitialLang,
     persistLang
-} from './i18n.js?v=17';
+} from './i18n.js?v=18';
 
 let currentLang = detectInitialLang();
 function tCopy() {
@@ -400,6 +400,25 @@ function setBarInstant(id, pct) {
     el.style.transition = '';
 }
 
+function setBridgeState(state) {
+    const bridge = document.getElementById('pipeline-bridge');
+    const chip = document.getElementById('bridge-chip');
+    if (!bridge || !chip) return;
+    bridge.classList.remove('is-warming', 'is-seeded', 'is-pulsing');
+    if (state === 'warming') {
+        bridge.classList.add('is-warming');
+        chip.textContent = 'σ →';
+    } else if (state === 'pulsing') {
+        bridge.classList.add('is-seeded', 'is-pulsing');
+        chip.textContent = 'σ ✓';
+    } else if (state === 'seeded') {
+        bridge.classList.add('is-seeded');
+        chip.textContent = 'σ ✓';
+    } else {
+        chip.textContent = 'σ →';
+    }
+}
+
 function updateStepProgressBars() {
     if (step === 0) return;
     const blindPct = Math.min(100, Math.round((step / maxSteps) * 100));
@@ -469,6 +488,7 @@ async function resetSession(autoStartAfter = false) {
     document.getElementById('status-nerf').textContent = `0/${WARMUP}`;
     document.getElementById('score-blind').textContent = '-- dB';
     document.getElementById('score-guided').textContent = tCopy().scoreWait;
+    setBridgeState('idle');
     setBarInstant('bar-nerf', 0);
     setBarInstant('bar-blind', 0);
     setBarInstant('bar-guided', 0);
@@ -529,6 +549,7 @@ async function raceLoop() {
 
         const lrBlind = Math.max(0.010, 0.072 * Math.pow(0.988, step - 1));
         if (step <= WARMUP) {
+            setBridgeState('warming');
             activeSession.step_3d_warmup_fair(lrBlind, 0.030);
             document.getElementById('status-nerf').textContent = `${step}/${WARMUP}`;
 
@@ -536,6 +557,7 @@ async function raceLoop() {
                 const voxels = await activeSession.seed_from_3d_vol_nerf();
                 if (myEpoch !== runEpoch) return;
                 seeded = true;
+                setBridgeState('pulsing');
                 document.getElementById('status-nerf').textContent = tCopy().nerfSeeded;
                 logLine(`Step ${step}: Extracted ${(voxels.length / 7) | 0} 3D voxels & seeded N=${numSplats} Gaussians.`);
             }
@@ -738,7 +760,7 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=17' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=18' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;
