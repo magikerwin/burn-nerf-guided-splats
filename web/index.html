@@ -21,7 +21,7 @@
     <meta name="twitter:description" content="Real-time 3D Volumetric Ray-Marched NeRF seeding 3D Gaussian Splatting in pure Rust, Burn 0.21, and SIMD128 WebAssembly." />
     <meta name="twitter:image" content="https://magikerwin.github.io/burn-nerf-guided-splats/social_preview.png" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161B2E'/%3E%3Cline x1='5' y1='22.5' x2='27' y2='9.5' stroke='%23F8F5EE' stroke-opacity='.34' stroke-width='1.3' stroke-dasharray='2 2'/%3E%3Cellipse cx='16' cy='16' rx='11.5' ry='4.6' transform='rotate(-26 16 16)' fill='%2338BDF8' fill-opacity='.16' stroke='%2338BDF8' stroke-width='1.9'/%3E%3Cellipse cx='16' cy='16' rx='10.2' ry='4.3' transform='rotate(28 16 16)' fill='%23FF5A2C' fill-opacity='.18' stroke='%23F8F5EE' stroke-opacity='.88' stroke-width='1.7'/%3E%3Ccircle cx='16' cy='16' r='4.1' fill='%23FF5A2C'/%3E%3Ccircle cx='16' cy='16' r='1.55' fill='%23F8F5EE'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="style.css?v=15" />
+    <link rel="stylesheet" href="style.css?v=16" />
 </head>
 
 <body>
@@ -507,7 +507,7 @@
 
                     <div class="beat-caption-bar">
                         <code class="wt-formula">s = <span class="wf-orange">α</span> · (0.15 + 0.85 · <span class="wf-amber">lum</span>)</code>
-                        <span class="beat-summary-text">Luminance floor <code>≥ 0.38</code> + semi-transparent init opacity <code>0.59</code> prevent opaque black shields on novel 360° views.</span>
+                        <span class="beat-summary-text"><span class="wf-orange">α</span> solidity (0=air, 1=solid) · <span class="wf-amber">lum</span> brightness (<code>max(R,G,B)</code>) · <strong>s</strong> seed priority. Bright core (<code>α=0.8, lum=0.9 → s=0.73</code>) beats dark fog (<code>α=0.8, lum=0.05 → s=0.15</code>); farthest-point spacing (<code>argmax d²_min·(0.35+s)</code>) spreads splats across rings &amp; moons.</span>
                     </div>
                 </div>
 
@@ -561,7 +561,7 @@
 
                     <div class="beat-caption-bar">
                         <code class="wt-formula">C(p) = ∑ <span class="wf-amber">c_i</span> · <span class="wf-orange">α_i(p)</span> · ∏ (1 − <span class="wf-cyan">α_j(p)</span>)</code>
-                        <span class="beat-summary-text">Exponential decay (<code>0.072 → 0.010</code>) + dark-floater penalty <code>o · (1 − mean_rgb)⁴</code> keep novel views crisp.</span>
+                        <span class="beat-summary-text"><span class="wf-amber">c_i</span> splat color · <span class="wf-orange">α_i(p)</span> footprint opacity · <span class="wf-cyan">∏(1−α_j)</span> front-to-back visibility. Penalty <code>o · (1−mean_rgb)⁴</code> melts opaque black patches.</span>
                     </div>
                 </div>
             </div>
@@ -601,6 +601,19 @@
                         <span class="meta-val">15 Rust unit tests · CLI &amp; browser parity</span>
                     </div>
                 </div>
+                <details class="decoder-strip" id="quick-decoder">
+                    <summary>Quick Symbol &amp; Formula Decoder (Crash Course for First-Time Readers)</summary>
+                    <div class="decoder-grid">
+                        <div class="decoder-item"><code>T_k</code> <span>Remaining light visibility before sample k (1 = clear air, 0 = fully blocked).</span></div>
+                        <div class="decoder-item"><code>σ_k, α</code> <span>Density / solidity of a voxel or splat (0 = empty air, 1 = opaque matter).</span></div>
+                        <div class="decoder-item"><code>lum</code> <span>Brightness <code>max(R, G, B)</code> — keeps bright objects above dark background haze.</span></div>
+                        <div class="decoder-item"><code>s = α·(0.15+0.85·lum)</code> <span>Seed priority score: bright core (0.73) beats dark fog (0.15) with same α.</span></div>
+                        <div class="decoder-item"><code>1 + 6·target_rgb</code> <span>Gives bright object pixels up to 7× more weight so 98% black sky cannot dominate MSE.</span></div>
+                        <div class="decoder-item"><code>o·(1−mean_rgb)⁴</code> <span>Anti-floater penalty: melts invisible splats that are both opaque (<code>o</code> high) and black.</span></div>
+                        <div class="decoder-item"><code>μ (0.10× LR)</code> <span>3D center coordinate; stepped 10× slower than color so Adam won't eject seeded splats.</span></div>
+                        <div class="decoder-item"><code>L = 4 / 8 (PE)</code> <span>Fourier waves <code>sin/cos(2^k π x)</code> — lets coordinate MLPs draw sharp edges instead of blur.</span></div>
+                    </div>
+                </details>
             </header>
 
             <!-- SECTION 01 + FIGURE 1: Failure-Mode-First 3-Topology Strip -->
@@ -990,7 +1003,7 @@
         </footer>
     </div>
 
-    <script type="module" src="index.js?v=15"></script>
+    <script type="module" src="index.js?v=16"></script>
 </body>
 
 </html>

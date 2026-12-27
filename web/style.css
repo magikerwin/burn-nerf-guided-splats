@@ -1324,6 +1324,82 @@ footer a:hover {
     font-size: 0.86em;
 }
 
+.decoder-strip {
+    background-color: var(--bg-report);
+    border: 1px solid var(--hairline-hi);
+    border-radius: 13px;
+    padding: 10px 14px;
+}
+
+.decoder-strip summary {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--teal);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.decoder-strip summary::-webkit-details-marker {
+    display: none;
+}
+
+.decoder-strip summary::after {
+    content: "▾";
+    font-size: 11px;
+}
+
+.decoder-strip[open] summary::after {
+    content: "▴";
+}
+
+.decoder-grid {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--hairline);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+}
+
+.decoder-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.77rem;
+    line-height: 1.44;
+    color: var(--ink-soft);
+    min-width: 0;
+}
+
+.decoder-item > code {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ink);
+    background-color: var(--bg-warm);
+    border: 1px solid var(--hairline);
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.decoder-item span code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: var(--ink);
+    background-color: var(--bg-warm);
+    padding: 0 4px;
+    border-radius: 4px;
+}
+
 .report-section {
     background-color: var(--card);
     border: 1px solid var(--hairline);
@@ -2006,10 +2082,16 @@ footer a:hover {
     }
 
     .report-meta-strip,
+    .decoder-grid,
     .fig-topology-grid,
     .pipeline-strip,
     .findings-grid {
         grid-template-columns: 1fr;
+    }
+
+    .decoder-item {
+        flex-direction: column;
+        gap: 3px;
     }
 
     .report-figure {

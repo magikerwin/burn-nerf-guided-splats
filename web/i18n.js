@@ -186,11 +186,11 @@ const ZH_RULES = [
 
     ['#wt-panel-3 .beat-question strong', 'text', '如何提取 N 顆乾淨的 3D 種子而不產生黑影遮蔽物？'],
     ['#wt-panel-3 .beat-question span', 'html', '透過無自動微分 <code>.valid()</code> 查詢 <code>15³</code> 網格（<code>3,375</code> 點），排除暗邊緣（<code>lum ≥ 0.12</code>），並以輻射加權最遠點拉開間距。'],
-    ['#wt-panel-3 .beat-summary-text', 'html', '亮度下限 <code>≥ 0.38</code> 與半透明初始不透明度 <code>0.59</code> 可避免新視角出現不透明黑片。'],
+    ['#wt-panel-3 .beat-summary-text', 'html', '<span class="wf-orange">α</span> 實體度（0=空氣, 1=實體）· <span class="wf-amber">lum</span> 亮度（<code>max(R,G,B)</code>）· <strong>s</strong> 播種優先分數。亮核心（<code>α=0.8, lum=0.9 → s=0.73</code>）勝過暗霧（<code>α=0.8, lum=0.05 → s=0.15</code>）；最遠點間距（<code>argmax d²_min·(0.35+s)</code>）可均勻覆蓋光環與衛星。'],
 
     ['#wt-panel-4 .beat-question strong', 'text', '為何統一 Adam 學習率會在第 1 步把種子踢離表面？'],
     ['#wt-panel-4 .beat-question span', 'html', 'Adam 首步會正規化為 <code>±lr</code>：若位置與顏色共用 <code>0.072</code>，球心會瞬間位移 <code>7.2%</code>；因此須將 <code>means</code> 解耦至 <code>0.10×</code>。'],
-    ['#wt-panel-4 .beat-summary-text', 'html', '指數衰減（<code>0.072 → 0.010</code>）搭配暗浮點懲罰 <code>o · (1 − mean_rgb)⁴</code> 維持新視角清晰。'],
+    ['#wt-panel-4 .beat-summary-text', 'html', '<span class="wf-amber">c_i</span> 高斯色彩 · <span class="wf-orange">α_i(p)</span> 足跡不透明度 · <span class="wf-cyan">∏(1−α_j)</span> 前向後可見度。懲罰項 <code>o · (1−mean_rgb)⁴</code> 可融化不透明黑片。'],
 
     // Section 03 Telemetry log
     ['details.debug-panel summary', 'text', '03 · 遙測紀錄與 Burn 後端主控台'],
@@ -207,6 +207,17 @@ const ZH_RULES = [
     ['.report-meta-item:nth-child(3) .meta-val', 'text', 'N = 28 顆 · 4 訓練 + 4 未見 360° 視角'],
     ['.report-meta-item:nth-child(4) .meta-label', 'text', '驗證方式'],
     ['.report-meta-item:nth-child(4) .meta-val', 'text', '15 項 Rust 單元測試 · CLI / 瀏覽器一致'],
+
+    // Quick Symbol & Formula Decoder
+    ['#quick-decoder summary', 'text', '符號與公式速查表（第一次閱讀速成）'],
+    ['#quick-decoder .decoder-item:nth-child(1) span', 'text', '取樣點 k 之前的剩餘光線可見度（1 = 暢通無阻，0 = 完全遮蔽）。'],
+    ['#quick-decoder .decoder-item:nth-child(2) span', 'text', '體素或高斯球的密度／實體度（0 = 空氣，1 = 不透明實體）。'],
+    ['#quick-decoder .decoder-item:nth-child(3) span', 'html', '亮度 <code>max(R, G, B)</code> — 讓明亮物體優先於暗背景薄霧。'],
+    ['#quick-decoder .decoder-item:nth-child(4) span', 'text', '播種優先分數：同樣 α 下，亮核心（0.73）遠勝暗霧（0.15）。'],
+    ['#quick-decoder .decoder-item:nth-child(5) span', 'text', '讓明亮物體像素獲得最高 7× 權重，避免 98% 黑背景主導 MSE 損失。'],
+    ['#quick-decoder .decoder-item:nth-child(6) span', 'html', '反浮點懲罰：融化既不透明（<code>o</code> 高）又全黑的隱形遮蔽片。'],
+    ['#quick-decoder .decoder-item:nth-child(7) span', 'text', '3D 球心座標；學習率設為顏色的 1/10，避免 Adam 首步把種子踢飛。'],
+    ['#quick-decoder .decoder-item:nth-child(8) span', 'html', 'Fourier 波 <code>sin/cos(2^k π x)</code> — 讓座標 MLP 畫出銳利邊緣而非模糊色塊。'],
 
     // Report Section 01
     ['#view-report .report-section:nth-of-type(1) .report-sec-kicker', 'text', '01 · 失敗分析'],
