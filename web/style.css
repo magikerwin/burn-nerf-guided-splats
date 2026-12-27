@@ -194,6 +194,31 @@ html.mode-report body {
     border-color: var(--accent-fill);
 }
 
+.lang-toggle-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    background-color: var(--card);
+    border: 1px solid var(--hairline-hi);
+    border-radius: 999px;
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 #ffffff;
+    transition: border-color 0.16s var(--ease-studio), color 0.16s var(--ease-studio), background-color 0.16s var(--ease-studio);
+}
+
+.lang-toggle-btn:hover {
+    color: var(--accent-fill);
+    border-color: var(--accent-fill);
+}
+
+.gh-short {
+    display: none;
+}
+
 .view-panel {
     display: flex;
     flex-direction: column;
@@ -1773,24 +1798,42 @@ footer a:hover {
     }
 
     .brand-crumb {
-        font-size: 9.5px;
-        letter-spacing: 0.06em;
+        font-size: 9px;
+        letter-spacing: 0.05em;
+    }
+
+    .brand-crumb span {
+        display: none;
     }
 
     .top-nav {
-        gap: 6px;
+        gap: 5px;
     }
 
     .mode-btn {
         font-size: 9.5px;
         padding: 4px 8px;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
+    }
+
+    .lang-toggle-btn {
+        font-size: 9.5px;
+        padding: 4px 8px;
+        letter-spacing: 0.04em;
     }
 
     .nav-link {
         font-size: 9.5px;
-        padding: 5px 8px;
-        letter-spacing: 0.05em;
+        padding: 4px 8px;
+        letter-spacing: 0.04em;
+    }
+
+    .gh-full {
+        display: none;
+    }
+
+    .gh-short {
+        display: inline;
     }
 
     .hide-xs {
