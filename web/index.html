@@ -413,21 +413,27 @@
                             <!-- Animated marching wavefront pulse (GPU transform + opacity only) -->
                             <circle class="wt-anim-ray" cx="132" cy="124" r="9" fill="none" stroke="#38bdf8" stroke-width="2" />
 
-                            <!-- Right telemetry curves: T_k (cyan), sigma_k (orange), c_k (amber) -->
+                            <!-- Right telemetry curves: T_k (cyan), sigma_k (orange), c_k (amber) on shared k=1..14 axis -->
                             <rect x="412" y="34" width="204" height="176" rx="10" fill="#0d1117" stroke="#263042" stroke-width="1" />
-                            <text x="426" y="56" fill="#e2e8f0" font-size="11.5" font-weight="700">Ray Profiles Across Depth k</text>
+                            <text x="426" y="54" fill="#e2e8f0" font-size="11.2" font-weight="700">Ray Profiles (k = 1 … 14)</text>
 
-                            <!-- T_k curve -->
-                            <polyline points="426,78 476,78 504,96 534,126 598,128" fill="none" stroke="#38bdf8" stroke-width="2.2" />
-                            <text x="426" y="72" fill="#38bdf8" font-size="10.5" font-family="ui-monospace, Menlo, monospace">T_k transmittance (1 → 0)</text>
+                            <!-- Shared normalized axis lines (y=82 top, y=168 zero baseline) -->
+                            <line x1="428" y1="82" x2="600" y2="82" stroke="#1e293b" stroke-width="1" stroke-dasharray="2 3" />
+                            <line x1="428" y1="168" x2="600" y2="168" stroke="#334155" stroke-width="1" />
+                            <text x="424" y="85" text-anchor="end" fill="#64748b" font-size="8.5" font-family="ui-monospace, Menlo, monospace">1</text>
+                            <text x="424" y="171" text-anchor="end" fill="#64748b" font-size="8.5" font-family="ui-monospace, Menlo, monospace">0</text>
 
-                            <!-- sigma_k curve -->
-                            <polyline points="426,166 476,165 504,136 522,118 542,142 566,165 598,166" fill="none" stroke="#ff6b42" stroke-width="2.2" />
-                            <text x="426" y="182" fill="#ff6b42" font-size="10.5" font-family="ui-monospace, Menlo, monospace">σ_k density peak</text>
+                            <!-- Exact sigma_k density curve centered at k=7.5 -->
+                            <polyline points="428.0,168.0 441.2,168.0 454.5,168.0 467.7,163.7 480.9,149.1 494.2,118.1 507.4,87.2 520.6,83.7 533.8,114.7 547.1,147.4 560.3,162.8 573.5,168.0 586.8,168.0 600.0,168.0" fill="none" stroke="#ff6b42" stroke-width="2.1" />
+                            <!-- Exact T_k = exp(-sum_{j<k} sigma_j * dt), decays 1.00 -> 0.043 -->
+                            <polyline points="428.0,82.0 441.2,82.0 454.5,82.0 467.7,82.0 480.9,85.6 494.2,99.6 507.4,126.2 520.6,149.2 533.8,159.8 547.1,163.2 560.3,164.1 573.5,164.3 586.8,164.3 600.0,164.3" fill="none" stroke="#38bdf8" stroke-width="2.2" />
 
-                            <!-- c_k bar -->
-                            <rect x="496" y="192" width="56" height="8" rx="4" fill="#fbbf24" />
-                            <text x="426" y="199" fill="#fbbf24" font-size="10.5" font-family="ui-monospace, Menlo, monospace">c_k RGB</text>
+                            <text x="428" y="73" fill="#38bdf8" font-size="9.6" font-family="ui-monospace, Menlo, monospace">T_k (1.00 → 0.04)</text>
+                            <text x="428" y="183" fill="#ff6b42" font-size="9.6" font-family="ui-monospace, Menlo, monospace">σ_k density peak (k=7–8)</text>
+
+                            <!-- c_k emission bar aligned under σ_k peak (x=481..547) -->
+                            <rect x="481" y="191" width="66" height="7" rx="3.5" fill="#fbbf24" />
+                            <text x="428" y="198" fill="#fbbf24" font-size="9.6" font-family="ui-monospace, Menlo, monospace">c_k RGB</text>
                         </svg>
                     </div>
 
@@ -541,13 +547,13 @@
                                 <ellipse cx="540" cy="111" rx="14" ry="6.5" transform="rotate(16 540 111)" fill="#ff6b42" fill-opacity="0.42" stroke="#2dd4bf" stroke-width="1.8" />
                                 <ellipse cx="481" cy="152" rx="15" ry="6.5" fill="#38bdf8" fill-opacity="0.42" stroke="#2dd4bf" stroke-width="1.8" />
                             </g>
-                            <!-- Compact LR multiplier bars inside right card -->
-                            <rect x="364" y="176" width="24" height="6" rx="3" fill="#2dd4bf" />
-                            <text x="394" y="182" fill="#99f6e4" font-size="10" font-family="ui-monospace, Menlo, monospace">μ 0.10×</text>
-                            <rect x="454" y="176" width="44" height="6" rx="3" fill="#38bdf8" />
-                            <text x="504" y="182" fill="#bae6fd" font-size="10" font-family="ui-monospace, Menlo, monospace">scale 0.30×</text>
-                            <rect x="364" y="190" width="96" height="6" rx="3" fill="#fbbf24" />
-                            <text x="466" y="196" fill="#fde68a" font-size="10" font-family="ui-monospace, Menlo, monospace">RGB &amp; opacity 1.00×</text>
+                            <!-- Compact LR multiplier bars inside right card (exact 10 : 30 : 100 ratio) -->
+                            <rect x="364" y="176" width="10" height="6" rx="3" fill="#2dd4bf" />
+                            <text x="380" y="182" fill="#99f6e4" font-size="10" font-family="ui-monospace, Menlo, monospace">μ 0.10×</text>
+                            <rect x="444" y="176" width="30" height="6" rx="3" fill="#38bdf8" />
+                            <text x="480" y="182" fill="#bae6fd" font-size="10" font-family="ui-monospace, Menlo, monospace">scale 0.30×</text>
+                            <rect x="364" y="190" width="100" height="6" rx="3" fill="#fbbf24" />
+                            <text x="470" y="196" fill="#fde68a" font-size="10" font-family="ui-monospace, Menlo, monospace">RGB &amp; opacity 1.00×</text>
                             <text x="481" y="216" text-anchor="middle" fill="#99f6e4" font-size="11.5">GradientsParams::from_params preserves 3D seeds</text>
                         </svg>
                     </div>
