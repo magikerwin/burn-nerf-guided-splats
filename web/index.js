@@ -1,13 +1,13 @@
 import init, {
     create_turntable_3d_session,
     init_panic_hook
-} from './pkg/burn_nerf_guided_splats.js?v=16';
+} from './pkg/burn_nerf_guided_splats.js?v=17';
 import {
     UI_COPY,
     applyStaticTranslations,
     detectInitialLang,
     persistLang
-} from './i18n.js?v=16';
+} from './i18n.js?v=17';
 
 let currentLang = detectInitialLang();
 function tCopy() {
@@ -738,7 +738,7 @@ async function main() {
     });
 
     try {
-        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=16' });
+        await init({ module_or_path: './pkg/burn_nerf_guided_splats_bg.wasm?v=17' });
         init_panic_hook();
         wasmReady = true;
         btnRace.disabled = false;

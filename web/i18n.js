@@ -141,6 +141,9 @@ const ZH_RULES = [
     ['#scene-tabs', 'prevLabel', '場景'],
     ['#view-tabs', 'prevLabel', '視角'],
     ['#budget-tabs', 'prevLabel', '預算'],
+    ['.selector-container:nth-child(1) .info-trigger', 'tooltip', '選擇 3D 目標拓樸：土星環（核心＋傾斜環遮蔽）、DNA 螺旋（雙股交錯螺旋）或中空籠（100% 空心外殼）。'],
+    ['.selector-container:nth-child(2) .info-trigger', 'tooltip', '監督 3D 重建的已校正 360° 相機視角數 K。K=2 會出現極線歧義；K=4 或 K=8 可完整三角化 3D 結構。'],
+    ['.selector-container:nth-child(3) .info-trigger', 'tooltip', '3D 高斯球總數 N（12=緊繃、24=平衡、36=充裕）。在 N=12 時盲測易漏節點，NeRF 播種可讓每節點約配 1 顆。'],
     ['#scene-tabs .tab-btn[data-scene="saturn"]', 'text', '土星'],
     ['#scene-tabs .tab-btn[data-scene="helix"]', 'text', 'DNA 螺旋'],
     ['#scene-tabs .tab-btn[data-scene="cage"]', 'text', '中空籠'],
@@ -157,6 +160,10 @@ const ZH_RULES = [
     ['.stages-grid .stage-tile:nth-child(2) .stage-title', 'firstText', '2. 盲測 3DGS'],
     ['.stages-grid .stage-tile:nth-child(3) .stage-title', 'firstText', '3. 3D NeRF'],
     ['.stages-grid .stage-tile:nth-child(4) .stage-title', 'firstText', '4. 引導 3DGS'],
+    ['.stages-grid .stage-tile:nth-child(1) .info-trigger', 'tooltip', '位於 [0, 1]³ 內（約 98.5% 為空氣）的真實 3D 幾何目標，由 K 個轉盤相機觀測。'],
+    ['.stages-grid .stage-tile:nth-child(2) .info-trigger', 'tooltip', '從第 1 步以隨機 3D 座標訓練。落於空域的高斯球會消失，或過度擬合錯誤深度的 2D 剪影。'],
+    ['.stages-grid .stage-tile:nth-child(3) .info-trigger', 'tooltip', 'VolumetricNerfModel 在粗糙 16×16 視角上每射線步進 14 個深度點，於 42 步暖身內探索 3D 密度 σ(x,y,z)。'],
+    ['.stages-grid .stage-tile:nth-child(4) .info-trigger', 'tooltip', '最遠點高密度體素播種將 N 顆高斯球精準置於物體表面，再以 Kerbl 解耦位置學習率（0.1×）微調。'],
     ['.stages-grid .stage-tile:nth-child(2) .stage-caption', 'text', '隨機 3D 初始化容易漏掉細結構並在旋轉時漂移。'],
     ['.stages-grid .stage-tile:nth-child(3) .stage-caption', 'html', '射線步進 <code>[0,1]³</code>，將 <code>σ(x,y,z)</code> 播種至引導 3DGS →'],
     ['.stages-grid .stage-tile:nth-child(4) .stage-caption', 'html', '最遠點 <code>σ</code> 播種 + Kerbl 學習率鎖定 3D 幾何。'],
@@ -302,6 +309,7 @@ const enCache = new Map();
 function readTarget(el, kind) {
     if (kind === 'text') return el.textContent;
     if (kind === 'html') return el.innerHTML;
+    if (kind === 'tooltip') return el.getAttribute('data-tooltip') || '';
     if (kind === 'prevLabel') {
         const label = el.previousElementSibling;
         return label?.firstChild?.nodeType === Node.TEXT_NODE ? label.firstChild.nodeValue : '';
@@ -317,6 +325,8 @@ function writeTarget(el, kind, value) {
         el.textContent = value;
     } else if (kind === 'html') {
         el.innerHTML = value;
+    } else if (kind === 'tooltip') {
+        el.setAttribute('data-tooltip', value);
     } else if (kind === 'prevLabel') {
         const label = el.previousElementSibling;
         if (label?.firstChild?.nodeType === Node.TEXT_NODE) {
