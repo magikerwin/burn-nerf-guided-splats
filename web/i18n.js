@@ -157,8 +157,8 @@ const ZH_RULES = [
     // Instrument header & grouped stage tiles (REF | BASELINE A | OURS B1 σ→ B2)
     ['.instrument-card .sec-kicker', 'text', '01 · 即時 360° 轉盤實驗台'],
     ['.track-ref .track-label', 'text', '參考基準'],
-    ['.track-baseline .track-label', 'text', '對照組 · 軌道 A'],
-    ['.pipeline-label > span:first-child', 'text', '本方法 · 雙階段管線'],
+    ['.track-baseline .track-label', 'text', '對照組'],
+    ['.pipeline-label > span:first-child', 'text', '本方法 · 雙階段'],
     ['.pipeline-label .track-sublabel', 'text', '第 42 步交棒'],
     ['.tile-gt .stage-title', 'firstText', '目標 (GT)'],
     ['.tile-blind .stage-title', 'firstText', 'A · 盲測 3DGS'],
